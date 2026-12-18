@@ -205,6 +205,9 @@ func (m *Manager) ValidatePath(target string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	for _, root := range m.DynamicAuthorizedRoots(ctx) {
+		if userMount.MatchString(root) && isWithin(cleanTarget, root) && !isWithin(resolvedTarget, root) {
+			continue
+		}
 		resolvedRoot, rerr := filepath.EvalSymlinks(root)
 		if rerr != nil {
 			resolvedRoot = filepath.Clean(root)
@@ -336,10 +339,18 @@ func (m *Manager) ListFolders(path string) ([]FolderEntry, error) {
 		dpCtx, dpCancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer dpCancel()
 		entries := make([]FolderEntry, 0, len(roots))
+		mapped := map[string]bool{}
+		if !m.devMode {
+			for _, p := range externalRoots() {
+				mapped[p] = userMount.MatchString(p)
+			}
+		}
 		for _, root := range roots {
 			display := ""
 			if filepath.Dir(root) == "/vol00" {
 				display = "外接硬盘/" + filepath.Base(root)
+			} else if mapped[root] {
+				display = "外接映射 · " + root
 			} else {
 				display = m.ConvertDisplayPath(dpCtx, root)
 			}
