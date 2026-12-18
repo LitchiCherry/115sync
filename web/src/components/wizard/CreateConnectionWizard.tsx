@@ -4943,7 +4943,7 @@ export default function CreateConnectionWizard({
   const { isMobile } = useViewport();
 
   const [step, setStep] = useState(0);
-  const [driver, setDriver] = useState<DriverKey>('onedrive');
+  const [driver, setDriver] = useState<DriverKey>('aliyundrive');
   const [driverSelected, setDriverSelected] = useState(false);
   const [connectionOnly, setConnectionOnly] = useState(false);
   const [authState, setAuthState] = useState<DriverAuthState>(() => createDefaultDriverAuthState());

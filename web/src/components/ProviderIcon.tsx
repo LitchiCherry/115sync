@@ -5,31 +5,10 @@ import { IconCloud } from '@douyinfe/semi-icons';
 import { DRIVER_META, type DriverKey } from '../lib/format';
 
 import aliyundriveIcon from '../assets/providers/aliyundrive.webp';
-import azureblobIcon from '../assets/providers/azureblob.svg';
-import baidupanIcon from '../assets/providers/baidupan.webp';
-import boxIcon from '../assets/providers/box.webp';
-import cloud139Icon from '../assets/providers/cloud139.webp';
-import cloud189Icon from '../assets/providers/cloud189.webp';
-import ctfileIcon from '../assets/providers/ctfile.webp';
-import dropboxIcon from '../assets/providers/dropbox.webp';
-import gdriveIcon from '../assets/providers/gdrive.svg';
-import guangyapanIcon from '../assets/providers/guangyapan.webp';
-import huaweidriveIcon from '../assets/providers/huaweidrive.webp';
-import iclouddriveIcon from '../assets/providers/icloud.webp';
-import megaIcon from '../assets/providers/mega.webp';
 import nutstoreIcon from '../assets/providers/nutstore.webp';
-import onedriveIcon from '../assets/providers/onedrive.svg';
 import pan115Icon from '../assets/providers/pan115.svg';
-import pan123Icon from '../assets/providers/pan123.webp';
-import pcloudIcon from '../assets/providers/pcloud.webp';
 import pikpakIcon from '../assets/providers/pikpak.webp';
 import quarkIcon from '../assets/providers/quark.webp';
-import s3Icon from '../assets/providers/s3.svg';
-import seafileIcon from '../assets/providers/seafile.webp';
-import ucIcon from '../assets/providers/uc.webp';
-import wopanIcon from '../assets/providers/wopan.webp';
-import wpsIcon from '../assets/providers/wps.webp';
-import xunleiIcon from '../assets/providers/xunlei.webp';
 
 export interface ProviderIconProps {
   driver: DriverKey;
@@ -49,31 +28,10 @@ const SIZE_SPECS: Record<
 };
 
 const BRAND_ICON_SRC: Partial<Record<DriverKey, string>> = {
-  onedrive: onedriveIcon,
-  gdrive: gdriveIcon,
   quark: quarkIcon,
-  uc: ucIcon,
-  pan123: pan123Icon,
-  cloud189: cloud189Icon,
-  cloud139: cloud139Icon,
   pan115: pan115Icon,
   aliyundrive: aliyundriveIcon,
-  azureblob: azureblobIcon,
-  baidupan: baidupanIcon,
-  box: boxIcon,
-  s3: s3Icon,
-  seafile: seafileIcon,
-  wopan: wopanIcon,
-  ctfile: ctfileIcon,
-  huaweidrive: huaweidriveIcon,
-  wps: wpsIcon,
-  xunlei: xunleiIcon,
-  guangyapan: guangyapanIcon,
   pikpak: pikpakIcon,
-  dropbox: dropboxIcon,
-  mega: megaIcon,
-  pcloud: pcloudIcon,
-  iclouddrive: iclouddriveIcon,
 };
 
 function ProtocolGlyph({

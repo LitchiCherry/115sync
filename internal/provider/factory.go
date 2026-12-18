@@ -482,32 +482,17 @@ func (f *Factory) Open(ctx context.Context, spec RemoteSpec) (Backend, error) {
 	} else {
 		pacer = f.getOrCreatePacer(spec)
 	}
-	if spec.Driver == DriverHuaweiDrive && !spec.CryptEnabled && !compressionEnabled {
-		return f.openHuaweiDrive(spec, effectiveProxy, insecureSkipVerify, remoteRoot, pacer, persistUpdate)
-	}
 
 	// Direct Quark/UC Pan (no crypt): use the clean-room Quark/UC client directly without rclone overhead.
-	if (spec.Driver == DriverQuark || spec.Driver == DriverUC) && !spec.CryptEnabled && !compressionEnabled {
+	if spec.Driver == DriverQuark && !spec.CryptEnabled && !compressionEnabled {
 		return f.openDirectQuark(ctx, spec, effectiveProxy, insecureSkipVerify, remoteRoot, pacer)
 	}
 
 	// Direct 123Pan (no crypt): use the dual-protocol 123Pan client directly without rclone overhead.
-	if spec.Driver == DriverPan123 && !spec.CryptEnabled && !compressionEnabled {
-		return f.openDirectPan123(ctx, spec, effectiveProxy, insecureSkipVerify, remoteRoot, pacer)
-	}
 
 	// Direct Tianyi Cloud 189PC (no crypt).
-	if spec.Driver == DriverCloud189 && !spec.CryptEnabled && !compressionEnabled {
-		return f.openDirectCloud189(ctx, spec, effectiveProxy, insecureSkipVerify, remoteRoot, pacer)
-	}
 
 	// Direct China Mobile Cloud Drive 139 (no crypt).
-	if spec.Driver == DriverCloud139 && !spec.CryptEnabled && !compressionEnabled {
-		return f.openDirectCloud139(ctx, spec, effectiveProxy, insecureSkipVerify, remoteRoot, pacer)
-	}
-	if spec.Driver == DriverWopan && !spec.CryptEnabled && !compressionEnabled {
-		return f.openDirectWopan(ctx, spec, effectiveProxy, insecureSkipVerify, remoteRoot, pacer)
-	}
 
 	// Direct 115 (no crypt).
 	if spec.Driver == DriverPan115 && !spec.CryptEnabled && !compressionEnabled {
@@ -520,33 +505,9 @@ func (f *Factory) Open(ctx context.Context, spec RemoteSpec) (Backend, error) {
 	}
 
 	// Direct Baidu Netdisk (no crypt).
-	if spec.Driver == DriverBaiduPan && !spec.CryptEnabled && !compressionEnabled {
-		return f.openDirectBaiduPan(ctx, spec, effectiveProxy, insecureSkipVerify, remoteRoot, pacer)
-	}
 	// Direct WPS cloud drive (no crypt).
-	if spec.Driver == DriverWPS && !spec.CryptEnabled && !compressionEnabled {
-		return f.openDirectWPS(ctx, spec, effectiveProxy, insecureSkipVerify, remoteRoot, pacer)
-	}
-	if spec.Driver == DriverXunlei && !spec.CryptEnabled && !compressionEnabled {
-		return f.openDirectXunlei(ctx, spec, effectiveProxy, insecureSkipVerify, remoteRoot, pacer)
-	}
-	if spec.Driver == DriverGuangYaPan && !spec.CryptEnabled && !compressionEnabled {
-		return f.openDirectGuangYaPan(ctx, spec, effectiveProxy, insecureSkipVerify, remoteRoot, pacer)
-	}
-	if spec.Driver == DriverCtFile && !spec.CryptEnabled && !compressionEnabled {
-		backend, err := openCtFile(ctx, spec.Config, effectiveProxy, insecureSkipVerify, pacer)
-		if err != nil || remoteRoot == "" {
-			return backend, err
-		}
-		return &rootScopedCtFileBackend{
-			rootScopedBackend: &rootScopedBackend{inner: backend, root: remoteRoot, pacer: pacer},
-		}, nil
-	}
 
 	// Direct S3 (no crypt): use the pure-Go S3 client directly without rclone overhead.
-	if spec.Driver == DriverS3 && !spec.CryptEnabled && !compressionEnabled {
-		return f.openDirectS3(ctx, spec, effectiveProxy, insecureSkipVerify, remoteRoot, pacer)
-	}
 
 	// Direct PikPak (no crypt): use the native REST + OSS multipart client.
 	if spec.Driver == DriverPikPak && !spec.CryptEnabled && !compressionEnabled {
@@ -668,71 +629,13 @@ func (f *Factory) Open(ctx context.Context, spec RemoteSpec) (Backend, error) {
 	}
 	openers := rcloneOpeners{pacer: pacer, nutstore: nutstore}
 	switch spec.Driver {
-	case DriverQuark, DriverUC:
+	case DriverQuark:
 		openers.quark = f.quarkOpener
 		openers.quarkPacer = pacer
-	case DriverPan123:
-		openers.pan123 = f.pan123Opener
-		openers.pan123Pacer = pacer
-	case DriverCloud189:
-		openers.cloud189 = f.cloud189Opener
-	case DriverCloud139:
-		openers.cloud139 = f.cloud139Opener
-	case DriverWopan:
-		openers.wopan = f.wopanOpener
-		openers.wopanSession = f.wopanSession(spec)
 	case DriverPan115:
 		openers.pan115 = f.pan115Opener
 	case DriverAliyunDrive:
 		openers.aliyundrive = f.aliyundriveOpener
-	case DriverBaiduPan:
-		openers.baidupan = f.baidupanOpener
-		openers.baidupanSession = f.baidupanSession(spec)
-		openers.baidupanPacer = pacer
-	case DriverWPS:
-		opener := f.wpsOpener
-		if opener == nil {
-			opener = GetWPSOpener()
-		}
-		if opener != nil {
-			session := f.wpsSession(spec)
-			openers.wps = func(ctx context.Context, opts WPSOptions) (Backend, error) {
-				opts.Session = session
-				opts.OnCookieUpdate = nil
-				opts.ProxyURL = effectiveProxy
-				opts.InsecureSkipVerify = insecureSkipVerify
-				return opener(ctx, opts)
-			}
-		}
-	case DriverXunlei:
-		if apiBaseURL := spec.Config["api_base_url"]; apiBaseURL != "" {
-			baseValues["api_base_url"] = apiBaseURL
-		}
-		opener := f.xunleiOpener
-		if opener == nil {
-			opener = GetXunleiOpener()
-		}
-		if opener != nil {
-			openers.xunlei = func(ctx context.Context, opts XunleiOptions) (Backend, error) {
-				opts.ProxyURL = effectiveProxy
-				opts.InsecureSkipVerify = insecureSkipVerify
-				opts.RateLimitQPS = pacer.BaseQPS()
-				opts.SkipCredentialRefresh = opts.SkipCredentialRefresh || spec.SkipCredentialRefresh
-				opts.OnCredentialUpdate = persistUpdate
-				return opener(ctx, opts)
-			}
-		}
-	case DriverGuangYaPan:
-		openers.guangyapan = f.guangyapanOpener
-		if openers.guangyapan == nil {
-			openers.guangyapan = GetGuangYaPanOpener()
-		}
-	case DriverHuaweiDrive:
-		openers.huaweidrive = func() (Backend, error) {
-			return f.openHuaweiDrive(spec, effectiveProxy, insecureSkipVerify, "", pacer, persistUpdate)
-		}
-	case DriverS3:
-		openers.s3 = f.s3Opener
 	case DriverPikPak:
 		openers.pikpak = f.pikpakOpener
 		openers.pikpakSession = f.pikpakSession(spec)

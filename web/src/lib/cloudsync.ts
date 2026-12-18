@@ -1,36 +1,7 @@
 import type { DriverKey, SyncModeKey } from './format';
 import type { RemoteItem, SyncTaskItem } from './api';
 
-export const DRIVER_ORDER: DriverKey[] = [
-  'baidupan',
-  'aliyundrive',
-  'quark',
-  'pan115',
-  'onedrive',
-  'gdrive',
-  'cloud189',
-  'cloud139',
-  'pan123',
-  'uc',
-  'xunlei',
-  'huaweidrive',
-  'wps',
-  'wopan',
-  'dropbox',
-  'iclouddrive',
-  'mega',
-  'pikpak',
-  'pcloud',
-  'ctfile',
-  'guangyapan',
-  'webdav',
-  's3',
-  'box',
-  'azureblob',
-  'seafile',
-  'sftp',
-  'smb',
-];
+export const DRIVER_ORDER: DriverKey[] = ['aliyundrive', 'quark', 'pan115', 'pikpak'];
 
 export const PROVIDER_CATEGORIES: Record<DriverKey, 'cloud' | 'protocol'> = {
   onedrive: 'cloud',

@@ -160,51 +160,18 @@ func (s *Server) Handler() http.Handler {
 	protected.HandleFunc("POST /api/v1/remotes/{id}/crypt-export", s.handleExportRemoteCrypt)
 	protected.HandleFunc("GET /api/v1/remotes/{id}/capabilities", s.handleRemoteCapabilities)
 	protected.HandleFunc("GET /api/v1/drivers/{driver}/capabilities", s.handleDriverCapabilities)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/onedrive/device", s.handleOneDriveStartDevice)
-	protected.HandleFunc("GET /api/v1/remotes/oauth/onedrive/device/{sid}", s.handleOneDrivePollDevice)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/onedrive/auth-url", s.handleOneDriveAuthURL)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/onedrive/exchange", s.handleOneDriveExchange)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/gdrive/auth-url", s.handleGDriveAuthURL)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/gdrive/exchange", s.handleGDriveExchange)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/dropbox/auth-url", s.handleDropboxAuthURL)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/dropbox/exchange", s.handleDropboxExchange)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/huaweidrive/auth-url", s.handleHuaweiDriveAuthURL)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/huaweidrive/exchange", s.handleHuaweiDriveExchange)
 	protected.HandleFunc("POST /api/v1/remotes/oauth/aliyundrive/auth-url", s.handleAliyunDriveAuthURL)
 	protected.HandleFunc("POST /api/v1/remotes/oauth/aliyundrive/exchange", s.handleAliyunDriveExchange)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/baidupan/auth-url", s.handleBaiduPanAuthURL)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/baidupan/exchange", s.handleBaiduPanExchange)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/iclouddrive/start", s.handleICloudDriveAuthStart)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/iclouddrive/step", s.handleICloudDriveAuthStep)
 	protected.HandleFunc("POST /api/v1/remotes/quark/verify", s.handleQuarkVerify)
 	protected.HandleFunc("POST /api/v1/remotes/quark/qr/start", s.handleQuarkQRStart)
 	protected.HandleFunc("GET /api/v1/remotes/quark/qr/{sid}", s.handleQuarkQRPoll)
 	protected.HandleFunc("DELETE /api/v1/remotes/quark/qr/{sid}", s.handleQuarkQRCancel)
-	protected.HandleFunc("POST /api/v1/remotes/pan123/verify", s.handlePan123Verify)
-	protected.HandleFunc("POST /api/v1/remotes/cloud189/verify", s.handleCloud189Verify)
-	protected.HandleFunc("POST /api/v1/remotes/cloud139/verify", s.handleCloud139Verify)
-	protected.HandleFunc("POST /api/v1/remotes/cloud139/qr/start", s.handleCloud139QRStart)
-	protected.HandleFunc("GET /api/v1/remotes/cloud139/qr/{sid}", s.handleCloud139QRPoll)
-	protected.HandleFunc("DELETE /api/v1/remotes/cloud139/qr/{sid}", s.handleCloud139QRCancel)
 	protected.HandleFunc("POST /api/v1/remotes/pan115/verify", s.handlePan115Verify)
 	protected.HandleFunc("POST /api/v1/remotes/pan115/qr/start", s.handlePan115QRStart)
 	protected.HandleFunc("GET /api/v1/remotes/pan115/qr/{sid}", s.handlePan115QRPoll)
 	protected.HandleFunc("DELETE /api/v1/remotes/pan115/qr/{sid}", s.handlePan115QRCancel)
 	protected.HandleFunc("POST /api/v1/remotes/aliyundrive/verify", s.handleAliyunDriveVerify)
-	protected.HandleFunc("POST /api/v1/remotes/baidupan/verify", s.handleBaiduPanVerify)
-	protected.HandleFunc("POST /api/v1/remotes/wps/verify", s.handleWPSVerify)
-	protected.HandleFunc("POST /api/v1/remotes/xunlei/verify", s.handleXunleiVerify)
-	protected.HandleFunc("POST /api/v1/remotes/guangyapan/verify", s.handleGuangYaPanVerify)
-	protected.HandleFunc("POST /api/v1/remotes/guangyapan/qr/start", s.handleGuangYaPanQRStart)
-	protected.HandleFunc("GET /api/v1/remotes/guangyapan/qr/{sid}", s.handleGuangYaPanQRPoll)
-	protected.HandleFunc("DELETE /api/v1/remotes/guangyapan/qr/{sid}", s.handleGuangYaPanQRCancel)
-	protected.HandleFunc("POST /api/v1/remotes/sftp/hostkey", s.handleSFTPFetchHostKey)
-	protected.HandleFunc("POST /api/v1/remotes/s3/verify", s.handleS3Verify)
 	protected.HandleFunc("POST /api/v1/remotes/pikpak/verify", s.handlePikPakVerify)
-	protected.HandleFunc("POST /api/v1/remotes/box/verify", s.handleBoxVerify)
-	protected.HandleFunc("POST /api/v1/remotes/azureblob/verify", s.handleAzureBlobVerify)
-	protected.HandleFunc("POST /api/v1/remotes/seafile/auth-token", s.handleSeafileAuthToken)
-	protected.HandleFunc("POST /api/v1/remotes/seafile/verify", s.handleSeafileVerify)
 
 	// Tasks CRUD & runtime controls
 	protected.HandleFunc("GET /api/v1/tasks", s.handleListTasks)
@@ -862,6 +829,10 @@ func (s *Server) handleCreateRemote(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&rawReq); err != nil {
 		writeError(w, http.StatusBadRequest, "INVALID_JSON", err.Error())
+		return
+	}
+	if _, err := provider.ParseDriverType(rawReq.Driver); err != nil {
+		writeError(w, http.StatusBadRequest, "UNSUPPORTED_DRIVER", err.Error())
 		return
 	}
 	if err := validateRemoteQPS(&rawReq.RateLimitQPS, rawReq.Config); err != nil {

@@ -49,17 +49,7 @@ const (
 
 // Valid reports whether d is a recognized driver type.
 func (d DriverType) Valid() bool {
-	switch d {
-	case DriverWebDAV, DriverQuark, DriverUC, DriverPan123,
-		DriverCloud189, DriverCloud139, DriverWopan, DriverPan115, DriverAliyunDrive, DriverBaiduPan, DriverCtFile,
-		DriverHuaweiDrive, DriverWPS, DriverXunlei, DriverPikPak, DriverOneDrive, DriverGDrive,
-		DriverGuangYaPan,
-		DriverDropbox, DriverMega, DriverPCloud, DriverICloudDrive,
-		DriverSFTP, DriverSMB, DriverS3, DriverBox, DriverAzureBlob, DriverSeafile:
-		return true
-	default:
-		return false
-	}
+	return d == DriverAliyunDrive || d == DriverQuark || d == DriverPan115 || d == DriverPikPak
 }
 
 // ParseDriverType normalizes and validates a driver name.
