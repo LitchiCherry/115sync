@@ -247,13 +247,7 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 		"gateway":     ExtractGatewayIdentity(r),
 		"fnos":        s.fnosMgr.Snapshot(),
 		"db":          dbStats,
-		"supported_drivers": []string{
-			"webdav", "quark", "uc", "pan123",
-			"cloud189", "cloud139", "wopan", "pan115", "aliyundrive", "baidupan", "ctfile",
-			"huaweidrive", "wps", "xunlei", "guangyapan", "pikpak", "onedrive", "gdrive",
-			"dropbox", "mega", "pcloud", "iclouddrive", "sftp", "smb", "s3",
-			"box", "azureblob", "seafile",
-		},
+		"supported_drivers": []string{"aliyundrive", "quark", "pan115", "pikpak"},
 	})
 }
 

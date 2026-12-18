@@ -64,7 +64,6 @@ import {
   type S3VerifyResult,
   type SFTPHostKeyResult,
   type SyncTaskItem,
-  type XunleiVerifyResult,
 } from '../../lib/api';
 import { copyText } from '../../lib/clipboard';
 import {
@@ -103,12 +102,7 @@ import DecryptDocSheet from '../modals/DecryptDocSheet';
 import ProviderIcon from '../ProviderIcon';
 import { EmptyState, ListSkeleton, QrCodeSkeleton } from '../SemiFeedback';
 import CloudDriversAuthFields from './CloudDriversAuthFields';
-import InternationalRcloneAuthFields, {
-  buildInternationalRcloneConfig,
-  defaultInternationalRcloneAuthState,
-  type InternationalRcloneAuthState,
-} from './InternationalRcloneAuthFields';
-import RcloneStorageAuthFields from './RcloneStorageAuthFields';
+
 import ProviderPickerWall from './ProviderPickerWall';
 import CapabilityComparison from './CapabilityComparison';
 import {
@@ -124,22 +118,6 @@ import PikPakAuthFields, {
   createDefaultPikPakAuthState,
   type PikPakAuthState,
 } from './PikPakAuthFields';
-import WPSAuthFields, {
-  buildWPSConfig,
-  DEFAULT_WPS_AUTH_STATE,
-  type WPSAuthState,
-} from './WPSAuthFields';
-import XunleiAuthFields, {
-  DEFAULT_XUNLEI_AUTH_VALUES,
-  toXunleiConfigPayload,
-  type XunleiAuthValues,
-} from './XunleiAuthFields';
-import GuangYaPanAuthFields, {
-  DEFAULT_GUANGYAPAN_AUTH_VALUES,
-  DEFAULT_GUANGYAPAN_CLIENT_ID,
-  toGuangYaPanConfigPayload,
-  type GuangYaPanAuthValues,
-} from './GuangYaPanAuthFields';
 import { buildCloud139Config, type Cloud139AuthState } from './cloud139Config';
 import { buildCloud189Config } from './cloud189Config';
 import { buildPan115Config, type Pan115AuthState } from './pan115Config';
@@ -644,11 +622,7 @@ export interface DriverAuthState extends Cloud139AuthState, Pan115AuthState {
   s3StorageClass: string;
   s3Sse: string;
   s3Insecure: boolean;
-  wps: WPSAuthState;
-  xunlei: XunleiAuthValues;
-  guangyapan: GuangYaPanAuthValues;
   pikpak: PikPakAuthState;
-  intl: InternationalRcloneAuthState;
   rcloneStorage: RcloneStorageAuthState;
 }
 
@@ -835,11 +809,7 @@ export function createDefaultDriverAuthState(): DriverAuthState {
     s3Sse: '',
     s3Insecure: false,
 
-    wps: { ...DEFAULT_WPS_AUTH_STATE },
-    xunlei: { ...DEFAULT_XUNLEI_AUTH_VALUES },
-    guangyapan: { ...DEFAULT_GUANGYAPAN_AUTH_VALUES },
     pikpak: createDefaultPikPakAuthState(),
-    intl: defaultInternationalRcloneAuthState(),
     rcloneStorage: defaultRcloneStorageAuthState(),
   };
 }
@@ -847,7 +817,6 @@ export function createDefaultDriverAuthState(): DriverAuthState {
 export function createDriverAuthStateFromRemote(rm: RemoteItem): DriverAuthState {
   const cfg = rm.config ?? {};
   const base = createDefaultDriverAuthState();
-  const wpsMode = (cfg.mode ?? '').trim().toLowerCase();
   const sftpHasPass = Boolean(cfg.pass);
   const sftpHasKey = Boolean(cfg.key_pem);
   const sftpAuthMode: 'password' | 'key' | 'both' =
@@ -1060,43 +1029,6 @@ export function createDriverAuthStateFromRemote(rm: RemoteItem): DriverAuthState
     s3Sse: cfg.server_side_encryption || '',
     s3Insecure: cfg.insecure_skip_verify === 'true',
 
-    wps: {
-      ...DEFAULT_WPS_AUTH_STATE,
-      mode: ['business', 'company', 'enterprise'].includes(wpsMode)
-        ? 'business'
-        : ['personal', 'personal_account'].includes(wpsMode)
-          ? 'personal'
-          : 'auto',
-      userAgent: cfg.user_agent || '',
-      cookieExpiresAt: cfg.cookie_expires_at || '',
-    },
-    xunlei: {
-      ...DEFAULT_XUNLEI_AUTH_VALUES,
-      accessToken: cfg.access_token ? '********' : '',
-      refreshToken: cfg.refresh_token ? '********' : '',
-      clientSecret: cfg.client_secret ? '********' : '',
-      clientId: cfg.client_id || DEFAULT_XUNLEI_AUTH_VALUES.clientId,
-      clientVersion: cfg.client_version || DEFAULT_XUNLEI_AUTH_VALUES.clientVersion,
-      packageName: cfg.package_name || DEFAULT_XUNLEI_AUTH_VALUES.packageName,
-      deviceId: cfg.device_id || '',
-      rootFolderId: cfg.root_folder_id || '',
-      space: cfg.space || '',
-      apiBaseUrl: cfg.api_base_url || '',
-      authBaseUrl: cfg.auth_base_url || '',
-      uploadConcurrency: Math.min(16, Math.max(1, Number(cfg.upload_concurrency) || 3)),
-    },
-    guangyapan: {
-      ...DEFAULT_GUANGYAPAN_AUTH_VALUES,
-      tab: cfg.access_token || cfg.refresh_token ? 'token' : 'qr',
-      accessToken: '',
-      refreshToken: '',
-      tokenExpiresAt: cfg.token_expires_at || '',
-      clientId:
-        cfg.client_id && !isMaskedPlaceholder(cfg.client_id)
-          ? cfg.client_id
-          : DEFAULT_GUANGYAPAN_CLIENT_ID,
-      rootFolderId: cfg.root_folder_id || '',
-    },
     pikpak: {
       ...createDefaultPikPakAuthState(),
       authMode: cfg.username ? 'password' : 'token',
@@ -1107,26 +1039,6 @@ export function createDriverAuthStateFromRemote(rm: RemoteItem): DriverAuthState
       rootFolderId: cfg.root_folder_id || '',
       userAgent: cfg.user_agent || '',
       uploadConcurrency: Math.min(16, Math.max(1, Number(cfg.upload_concurrency) || 4)),
-    },
-    intl: {
-      ...defaultInternationalRcloneAuthState(),
-      dropboxClientId: cfg.client_id || '',
-      dropboxChunkSize: cfg.chunk_size || '48Mi',
-      dropboxSharedFiles: cfg.shared_files === 'true',
-      dropboxSharedFolders: cfg.shared_folders === 'true',
-      megaUser: cfg.user || '',
-      megaHardDelete: cfg.hard_delete === 'true',
-      megaUseHTTPS: cfg.use_https === 'true',
-      pcloudUsername: cfg.username || '',
-      pcloudAuthMode:
-        cfg.auth_mode === 'password' || (!cfg.auth_mode && Boolean(cfg.username))
-          ? 'password'
-          : 'token',
-      pcloudHostname: cfg.hostname === 'eapi.pcloud.com' ? 'eapi.pcloud.com' : 'api.pcloud.com',
-      pcloudRootFolderId: cfg.root_folder_id || 'd0',
-      icloudAppleId: cfg.apple_id || '',
-      icloudClientId: cfg.client_id || '',
-      icloudRegion: cfg.region === 'china' ? 'china' : 'global',
     },
     rcloneStorage: rcloneStorageAuthStateFromRemote(rm),
   };
@@ -1261,40 +1173,8 @@ export function validateAndBuildDriverConfig(params: {
     return buildCloud189Config(state, mode, existingConfig?.root_folder_id);
   } else if (driver === 'cloud139') {
     return buildCloud139Config(state, mode, existingConfig?.root_folder_id);
-  } else if (driver === 'wps') {
-    const built = buildWPSConfig(state.wps, {
-      isEdit,
-      maskedCookie: isEdit && Boolean(existingConfig?.cookie),
-      existingConfig,
-    });
-    if ('error' in built) return { error: built.error };
-    return { config: built.config };
-  } else if (driver === 'xunlei') {
-    const payload = toXunleiConfigPayload(state.xunlei);
-    for (const key of ['access_token', 'refresh_token', 'client_secret', 'captcha_token']) {
-      if (payload[key] && isMaskedPlaceholder(payload[key])) delete payload[key];
-    }
-    if (!isEdit && !payload.refresh_token && !payload.access_token) {
-      return { error: '请填写迅雷云盘 Refresh Token 或 Access Token' };
-    }
-    return { config: payload };
-  } else if (driver === 'guangyapan') {
-    const payload = toGuangYaPanConfigPayload(state.guangyapan);
-    if (!isEdit && !payload.access_token && !payload.refresh_token) {
-      return { error: '请先完成光鸭云盘扫码登录，或填写 Access Token / Refresh Token' };
-    }
-    return { config: payload };
   } else if (driver === 'pikpak') {
     const built = buildPikPakConfig(state.pikpak, mode, existingConfig ?? {});
-    if ('error' in built) return { error: built.error };
-    return { config: built.config };
-  } else if (
-    driver === 'dropbox' ||
-    driver === 'mega' ||
-    driver === 'pcloud' ||
-    driver === 'iclouddrive'
-  ) {
-    const built = buildInternationalRcloneConfig(driver, state.intl, existingConfig ?? {});
     if ('error' in built) return { error: built.error };
     return { config: built.config };
   } else if (driver === 'box') {
@@ -2430,115 +2310,6 @@ export function DriverAuthPanel({
     );
   };
 
-  if (driver === 'wps') {
-    return (
-      <WPSAuthFields
-        state={state.wps}
-        onChange={(patch) => onChangeRef.current({ wps: { ...stateRef.current.wps, ...patch } })}
-        isEdit={isEdit}
-        maskedCookie={isEdit && Boolean(existingConfig?.cookie)}
-        disabled={!active}
-        onVerify={async (wpsState) => {
-          const requestGeneration = requestGenerationRef.current;
-          const result = await api.verifyWPS({
-            cookie: wpsState.cookie,
-            mode: wpsState.mode,
-            user_agent: wpsState.userAgent.trim() || undefined,
-            proxy_url: proxyUrl.trim() || undefined,
-          });
-          if (requestGeneration !== requestGenerationRef.current) return result;
-          onVerifiedSummaryRef.current?.(
-            result.is_company_account || result.mode === 'business'
-              ? 'WPS 365 企业云盘验证成功'
-              : 'WPS 个人云盘验证成功',
-          );
-          return result;
-        }}
-      />
-    );
-  }
-
-  if (driver === 'xunlei') {
-    return (
-      <XunleiAuthFields
-        values={state.xunlei}
-        onChange={(patch) => onChangeRef.current({ xunlei: { ...stateRef.current.xunlei, ...patch } })}
-        isEdit={isEdit}
-        disabled={!active}
-        onVerify={async (payload) => {
-          const requestGeneration = requestGenerationRef.current;
-          const submittedDeviceId = stateRef.current.xunlei.deviceId;
-          const verifyPayload = { ...payload };
-          for (const key of ['access_token', 'refresh_token', 'client_secret', 'captcha_token']) {
-            if (verifyPayload[key] && isMaskedPlaceholder(verifyPayload[key])) delete verifyPayload[key];
-          }
-          if (!verifyPayload.access_token && !verifyPayload.refresh_token) {
-            throw new Error('请填写迅雷云盘 Refresh Token 或 Access Token');
-          }
-          const applyCredentials = (result: XunleiVerifyResult) => {
-            if (requestGeneration !== requestGenerationRef.current) return;
-            const latest = stateRef.current.xunlei;
-            const patch: Partial<XunleiAuthValues> = {};
-            if (result.access_token) patch.accessToken = result.access_token;
-            if (result.refresh_token) patch.refreshToken = result.refresh_token;
-            if (result.token_expires_at !== undefined) patch.tokenExpiresAt = result.token_expires_at;
-            if (result.device_id && latest.deviceId === submittedDeviceId) patch.deviceId = result.device_id;
-            if (result.user_id) patch.userId = result.user_id;
-            if (result.captcha_token) patch.captchaToken = result.captcha_token;
-            if (result.captcha_token_expires_at !== undefined) patch.captchaTokenExpiresAt = result.captcha_token_expires_at;
-            if (Object.keys(patch).length > 0) {
-              onChangeRef.current({ xunlei: { ...latest, ...patch } });
-            }
-          };
-          const result = await api.verifyXunlei({ ...verifyPayload, proxy_url: proxyUrl.trim() || undefined }, applyCredentials);
-          if (requestGeneration !== requestGenerationRef.current) return;
-          applyCredentials(result);
-          onVerifiedSummaryRef.current?.('迅雷云盘凭据验证成功');
-        }}
-      />
-    );
-  }
-
-  if (driver === 'guangyapan') {
-    return (
-      <GuangYaPanAuthFields
-        values={state.guangyapan}
-        onChange={(patch) => onChangeRef.current({ guangyapan: { ...stateRef.current.guangyapan, ...patch } })}
-        isEdit={isEdit}
-        existingConfig={existingConfig ?? {}}
-        active={active}
-        disabled={!active}
-        proxyUrl={proxyUrl}
-        onVerify={async (payload) => {
-          const requestGeneration = requestGenerationRef.current;
-          const result = await api.verifyGuangYaPan({
-            ...payload,
-            proxy_url: proxyUrl.trim() || undefined,
-          });
-          if (requestGeneration !== requestGenerationRef.current) return;
-          if (!result.valid) {
-            throw new Error('光鸭云盘凭据校验未通过');
-          }
-          const latest = stateRef.current.guangyapan;
-          const patch: Partial<GuangYaPanAuthValues> = {};
-          if (result.access_token?.trim()) patch.accessToken = result.access_token.trim();
-          if (result.refresh_token?.trim()) patch.refreshToken = result.refresh_token.trim();
-          if (result.token_expires_at?.trim()) patch.tokenExpiresAt = result.token_expires_at.trim();
-          if (Object.keys(patch).length > 0) {
-            onChangeRef.current({
-              guangyapan: {
-                ...latest,
-                ...patch,
-              },
-            });
-          }
-          onVerifiedSummaryRef.current?.('光鸭云盘连接验证成功');
-          return result;
-        }}
-      />
-    );
-  }
-
   if (driver === 'pikpak') {
     return (
       <PikPakAuthFields
@@ -2604,37 +2375,7 @@ export function DriverAuthPanel({
     );
   }
 
-  if (
-    driver === 'dropbox' ||
-    driver === 'mega' ||
-    driver === 'pcloud' ||
-    driver === 'iclouddrive'
-  ) {
-    return (
-      <InternationalRcloneAuthFields
-        driver={driver}
-        state={state.intl}
-        onChange={(patch) => onChange({ intl: { ...state.intl, ...patch } })}
-        isEdit={isEdit}
-        proxyUrl={proxyUrl}
-        insecureSkipVerify={/^(1|true|yes|on)$/i.test(existingConfig?.insecure_skip_verify?.trim() ?? '')}
-      />
-    );
-  }
 
-  if (driver === 'box' || driver === 'azureblob' || driver === 'seafile') {
-    return (
-      <RcloneStorageAuthFields
-        driver={driver}
-        state={state.rcloneStorage}
-        onChange={(patch) => onChange({ rcloneStorage: { ...state.rcloneStorage, ...patch } })}
-        isEdit={isEdit}
-        existingConfig={existingConfig ?? {}}
-        proxyUrl={proxyUrl}
-        disabled={!active}
-      />
-    );
-  }
 
   if (driver === 'webdav') {
     const nutstore = state.wdVendor === 'nutstore';
