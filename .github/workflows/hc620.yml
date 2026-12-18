@@ -1,0 +1,38 @@
+name: HC620 package
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['VERSION', '.github/workflows/hc620.yml']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          make web-install
+          make web
+          make build-linux-amd64 VERSION="$(cat VERSION)"
+          curl -fsSL --retry 3 https://static2.fnnas.com/fnpack/fnpack-1.3.3-linux-amd64 -o "$RUNNER_TEMP/fnpack"
+          chmod +x "$RUNNER_TEMP/fnpack"
+          export PATH="$RUNNER_TEMP:$PATH"
+          bash scripts/stage-fpk.sh x86 dist/bin/linux-amd64/opensync "$(cat VERSION)" dist/fpk-x86
+          cd dist
+          sha256sum *.fpk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opensync-x86
+          path: dist/*.fpk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$(cat VERSION)" dist/*.fpk dist/SHA256SUMS --target "$GITHUB_SHA" --notes-file HC620.md
