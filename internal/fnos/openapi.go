@@ -327,6 +327,14 @@ func normalizeAbsPaths(paths []string) []string {
 // When the Open API gateway socket is unavailable or returns an error, it falls back
 // to static AuthorizedRoots (TRIM_DATA_ACCESSIBLE_PATHS / --dev folders).
 func (m *Manager) DynamicAuthorizedRoots(ctx context.Context) []string {
+	roots := m.sharedRoots(ctx)
+	if m.devMode {
+		return roots
+	}
+	return normalizeAbsPaths(append(roots, externalRoots()...))
+}
+
+func (m *Manager) sharedRoots(ctx context.Context) []string {
 	if sock := ResolveOpenAPISocket(); sock != "" {
 		baseCtx := ctx
 		if baseCtx == nil {

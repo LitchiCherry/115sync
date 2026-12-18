@@ -209,6 +209,9 @@ func (m *Manager) ValidatePath(target string) (string, error) {
 		if rerr != nil {
 			resolvedRoot = filepath.Clean(root)
 		}
+		if filepath.Dir(root) == "/vol00" && (resolvedRoot != root || !isWithin(cleanTarget, root)) {
+			continue
+		}
 		if isWithin(resolvedTarget, resolvedRoot) {
 			return resolvedTarget, nil
 		}
@@ -334,11 +337,17 @@ func (m *Manager) ListFolders(path string) ([]FolderEntry, error) {
 		defer dpCancel()
 		entries := make([]FolderEntry, 0, len(roots))
 		for _, root := range roots {
+			display := ""
+			if filepath.Dir(root) == "/vol00" {
+				display = "外接硬盘/" + filepath.Base(root)
+			} else {
+				display = m.ConvertDisplayPath(dpCtx, root)
+			}
 			_, err := os.ReadDir(root)
 			entries = append(entries, FolderEntry{
 				Name:        filepath.Base(root),
 				Path:        root,
-				DisplayPath: m.ConvertDisplayPath(dpCtx, root),
+				DisplayPath: display,
 				IsRoot:      true,
 				Readable:    err == nil,
 			})
