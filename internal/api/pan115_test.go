@@ -31,7 +31,7 @@ func TestPan115CookieVerifyCreateBrowseAndEdit(t *testing.T) {
 			fmt.Fprint(w, `{"state":true,"data":{"user_id":42,"user_name":"测试账号"}}`)
 		case "/files/index_info":
 			fmt.Fprint(w, `{"state":true,"data":{"space_info":{"all_total":{"size":2000},"all_use":{"size":1000},"all_remain":{"size":1000}}}}`)
-		case "/natsort/files.php":
+		case "/files":
 			if r.URL.Query().Get("cid") != "90" {
 				t.Errorf("unexpected root directory %s", r.URL.Query().Get("cid"))
 			}

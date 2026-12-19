@@ -1,0 +1,29 @@
+name: 115 regression checks
+on:
+  push:
+    paths:
+      - '.github/workflows/pan115-checks.yml'
+      - 'internal/api/pan115_test.go'
+      - 'internal/provider/pan115/**'
+      - 'internal/engine/scanner_remote.go'
+      - 'web/src/components/wizard/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix web --no-audit --no-fund
+      - run: npm test --prefix web
+      - run: make web
+      - run: go test ./internal/api ./internal/provider/pan115 ./internal/engine -run 'TestPan115|TestCookieTree|TestScanRemoteFullBFS' -count=1
