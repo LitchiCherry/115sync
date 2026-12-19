@@ -26,4 +26,4 @@ jobs:
       - run: npm ci --prefix web --no-audit --no-fund
       - run: npm test --prefix web
       - run: make web
-      - run: go test ./internal/api ./internal/provider/pan115 ./internal/engine -run 'TestPan115|TestCookieTree|TestScanRemoteFullBFS' -count=1
+      - run: go test ./internal/store ./internal/api ./internal/provider/pan115 ./internal/engine -run 'TestPan115|TestCookieTree|TestScanRemoteFullBFS' -count=1

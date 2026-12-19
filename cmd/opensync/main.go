@@ -23,6 +23,7 @@ import (
 	"github.com/chenbin3625/OpenSync-fnOS/internal/membudget"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/provider"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/ctfile"
+	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/pan115"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/store"
 )
 
@@ -105,6 +106,11 @@ func main() {
 			slog.Error("failed to close sqlite store", "err", cerr)
 		}
 	}()
+	if err := st.Init115Cooldown(ctx); err != nil {
+		slog.Error("initialize 115 cooldown", "err", err)
+		os.Exit(1)
+	}
+	pan115.SetCooldownStore(st)
 	// Retry legacy archive cleanup on startup if a previous attempt was incomplete.
 	if err := os.RemoveAll(filepath.Join(st.DataDir(), "versions")); err != nil {
 		slog.Warn("failed to remove legacy file version archives", "err", err)

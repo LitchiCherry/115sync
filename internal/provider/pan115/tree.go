@@ -20,6 +20,7 @@ type scanDir struct {
 	entry    Entry
 	children []Entry
 	ready    bool
+	direct   bool
 }
 
 func childPath(parent, name string) string {
@@ -44,6 +45,9 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 			return d.children, nil
 		}
 		root = d.entry
+		if d.direct {
+			root.PickCode = ""
+		}
 	} else if path != "" {
 		e, err := c.statEntryWithAncestors(provider.WithFreshMetadata(ctx), path, true)
 		if err != nil {
@@ -54,20 +58,47 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 		}
 		root = e
 	}
+	var first []Entry
 	if root.PickCode == "" || root.FID == "0" {
 		entries, err := c.listDirRaw(ctx, root.FID)
 		if err != nil {
 			return nil, err
 		}
+		dirs := 0
 		for _, e := range entries {
 			if e.IsDir {
-				k := scanKey{c, childPath(path, e.Name)}
-				if _, dup := scan.LoadOrStore(k, scanDir{entry: e}); dup {
-					return nil, ErrInconsistentListing
-				}
+				dirs++
 			}
 		}
-		return entries, nil
+		wide := dirs >= 16
+		if wide && root.FID != "0" {
+			var info struct {
+				Data []struct {
+					CID  flexString `json:"cid"`
+					Pick string     `json:"pc"`
+					FID  flexString `json:"fid"`
+				} `json:"data"`
+			}
+			if err := c.scanRequest(ctx, cookieWebAPI+"/files/get_info", url.Values{"file_id": {root.FID}}, &info); err != nil {
+				return nil, err
+			}
+			if len(info.Data) == 1 && string(info.Data[0].CID) == root.FID && info.Data[0].FID == "" {
+				root.PickCode = info.Data[0].Pick
+			}
+		}
+		if root.PickCode != "" && root.FID != "0" {
+			first = entries
+		} else {
+			for _, e := range entries {
+				if e.IsDir {
+					k := scanKey{c, childPath(path, e.Name)}
+					if _, dup := scan.LoadOrStore(k, scanDir{entry: e, direct: wide}); dup {
+						return nil, ErrInconsistentListing
+					}
+				}
+			}
+			return entries, nil
+		}
 	}
 	tree, err := c.cookieTree(ctx, root)
 	if errors.Is(err, provider.ErrNotFound) {
@@ -75,6 +106,22 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 	}
 	if err != nil {
 		return nil, fmt.Errorf("115 批量扫描 %s: %w", root.FID, err)
+	}
+	if first != nil {
+		children := tree[root.FID]
+		if len(first) != len(children) {
+			return nil, ErrInconsistentListing
+		}
+		direct := make(map[string]Entry, len(first))
+		for _, e := range first {
+			direct[e.FID] = e
+		}
+		for _, e := range children {
+			old, ok := direct[e.FID]
+			if !ok || old.Name != e.Name || old.IsDir != e.IsDir || old.Size != e.Size || old.SHA1 != e.SHA1 {
+				return nil, ErrInconsistentListing
+			}
+		}
 	}
 	// Validate all parent links before publishing any subdirectory.
 	paths := map[string]string{root.FID: path}

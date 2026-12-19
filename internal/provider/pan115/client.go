@@ -81,6 +81,9 @@ func NewClient(opts provider.Pan115Options) (*Client, error) {
 	pageSize := opts.PageSize
 	if pageSize <= 0 {
 		pageSize = DefaultPageSize
+		if cookie != "" {
+			pageSize = 1000
+		}
 	} else if pageSize > MaxPageSize {
 		pageSize = MaxPageSize
 	}

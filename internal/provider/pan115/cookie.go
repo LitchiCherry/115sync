@@ -94,7 +94,7 @@ func (c *Client) verifyCookie(ctx context.Context) (*VerifyResult, error) {
 		UserID   flexInt64 `json:"user_id"`
 		UserName string    `json:"user_name"`
 	}
-	if _, err := c.cookieJSON(ctx, http.MethodGet, cookieAccountAPI+"/", query, nil, true, &account); err != nil {
+	if err := c.scanRequestData(ctx, cookieAccountAPI+"/", query, true, &account); err != nil {
 		return nil, err
 	}
 	if account.UserID <= 0 {
@@ -110,7 +110,7 @@ func (c *Client) verifyCookie(ctx context.Context) (*VerifyResult, error) {
 			Remain userInfoSpaceSize `json:"all_remain"`
 		} `json:"space_info"`
 	}
-	if _, err := c.cookieJSON(ctx, http.MethodGet, cookieWebAPI+"/files/index_info", nil, nil, true, &quota); err != nil {
+	if err := c.scanRequestData(ctx, cookieWebAPI+"/files/index_info", nil, true, &quota); err != nil {
 		return nil, err
 	}
 	return &VerifyResult{
@@ -123,6 +123,8 @@ func (c *Client) verifyCookie(ctx context.Context) (*VerifyResult, error) {
 }
 
 type cookieAccountGate struct {
+	loaded       bool
+	life         lifeWindow
 	mu           sync.Mutex
 	next         time.Time
 	blockedUntil time.Time
@@ -132,8 +134,7 @@ var cookieAccountGates sync.Map
 var errCookieEnvelope = errors.New("pan115 Cookie API 返回了无效响应")
 
 func (c *Client) accountGate() *cookieAccountGate {
-	_, uid, _ := parseAccountCookie(c.cookie)
-	id, _, _ := strings.Cut(uid, "_")
+	id := c.accountID()
 	gate, _ := cookieAccountGates.LoadOrStore(id, &cookieAccountGate{})
 	return gate.(*cookieAccountGate)
 }
@@ -148,12 +149,26 @@ func (c *Client) cookiePageLocked(ctx context.Context, cid string, limit, offset
 	return c.readCookiePage(ctx, cid, limit, offset, false)
 }
 func (c *Client) scanRequest(ctx context.Context, endpoint string, query url.Values, out any) error {
+	return c.scanRequestData(ctx, endpoint, query, false, out)
+}
+func (c *Client) scanRequestData(ctx context.Context, endpoint string, query url.Values, extract bool, out any) (result error) {
 	gate := c.accountGate()
 	gate.mu.Lock()
 	defer gate.mu.Unlock()
-	if time.Now().Before(gate.blockedUntil) {
-		return fmt.Errorf("%w: 115 账号处于目录扫描冷却期", provider.ErrRecoveryRequired)
+	uid := c.accountID()
+	if err := gate.check(ctx, uid); err != nil {
+		return err
 	}
+	before := gate.blockedUntil
+	defer func() {
+		if cooldownDB != nil && gate.blockedUntil.After(before) {
+			persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			if err := cooldownDB.Save115Cooldown(persist, uid, gate.blockedUntil); err != nil {
+				result = fmt.Errorf("%w (冷却状态写入失败: %v)", result, err)
+			}
+		}
+	}()
 	if wait := time.Until(gate.next); wait > 0 {
 		select {
 		case <-ctx.Done():
@@ -164,7 +179,7 @@ func (c *Client) scanRequest(ctx context.Context, endpoint string, query url.Val
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	_, err := c.cookieJSON(ctx, http.MethodGet, endpoint, query, nil, false, out)
+	_, err := c.cookieJSON(ctx, http.MethodGet, endpoint, query, nil, extract, out)
 	gate.next = time.Now().Add(2 * time.Second)
 	if err != nil {
 		var apiErr *apiError

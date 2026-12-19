@@ -2064,6 +2064,11 @@ func (s *Scheduler) executeTaskRun(
 	compressionEnabled := spec.CompressionEnabled || caps.CompressionEnabled
 	spec.CompressionEnabled = compressionEnabled
 	mirror := spec.Mode.IsMirror()
+	cookie115 := provider.Life115For(backend)
+	life := cookie115
+	if mirror || spec.CryptEnabled || compressionEnabled || spec.Mode == ModeUploadOnly {
+		life = nil
+	}
 
 	s.mu.Lock()
 	tr.supportsDelta = caps.SupportsDelta && !mirror
@@ -2234,6 +2239,7 @@ func (s *Scheduler) executeTaskRun(
 	// Scan local and remote trees concurrently. Cancel the peer scan as soon as
 	// either side fails so a fast local error (e.g. permission denied) does not
 	// leave a full remote BFS hammering the cloud API for minutes, and vice versa.
+	lifePolled := false
 	scanCtx, cancelScan := context.WithCancel(runCtx)
 	defer cancelScan()
 	var (
@@ -2460,7 +2466,16 @@ func (s *Scheduler) executeTaskRun(
 				remoteSnap, scanIssues, remoteErr = scanRemoteFullBFS(provider.WithFreshMetadata(scanCtx), backend, caps, ignore, allowMissingRoot, baseline, sizeFilter, spec.NormalizeNFC, nil, false, false, false)
 				remoteFull = remoteErr == nil
 			} else {
-				remoteSnap, nextCursor, remoteFull, scanIssues, remoteErr = scanRemoteWithNFCAndIssues(scanCtx, backend, ignore, existingRemote, cursor, allowMissingRoot, baseline, sizeFilter, spec.NormalizeNFC, !forceFullScan && !needsLogicalSizes, recoverSwaps)
+				if life != nil {
+					lifePolled = true
+					anchor := cursor
+					if triggerType != TriggerSchedule || forceFullScan || !hasCachedRemote {
+						anchor = ""
+					}
+					remoteSnap, nextCursor, remoteFull, scanIssues, remoteErr = lifeScan(scanCtx, life, backend, ignore, existingRemote, anchor, allowMissingRoot, baseline, sizeFilter, spec.NormalizeNFC, recoverSwaps)
+				} else {
+					remoteSnap, nextCursor, remoteFull, scanIssues, remoteErr = scanRemoteWithNFCAndIssues(scanCtx, backend, ignore, existingRemote, cursor, allowMissingRoot, baseline, sizeFilter, spec.NormalizeNFC, !forceFullScan && !needsLogicalSizes, recoverSwaps)
+				}
 			}
 			remoteIssues = append(remoteIssues, scanIssues...)
 			if remoteErr != nil {
@@ -2595,7 +2610,7 @@ func (s *Scheduler) executeTaskRun(
 		filterBaselineIgnored(baseline, ignore)
 		diffRes = ComputeDiff(baseline, localSnap, remoteSnap, diffOpts)
 	}
-	if diffRes.CircuitOpen && (!remoteFull || !localFull) {
+	if (diffRes.CircuitOpen && (!remoteFull || !localFull)) || (lifePolled && !remoteFull && countDeleteActions(diffRes.Actions) > 0) {
 		if !localFull {
 			run.LocalScanType, run.LocalScanReason = LocalScanFull, "删除计划触发防误删保护，需要全量复核"
 			localSnap, localReport, localErr = scanLocalRootWithNFC(runCtx, localRoot, ignore, baseline, caps.PreferredHash, sizeFilter, spec.NormalizeNFC)
@@ -2728,6 +2743,12 @@ func (s *Scheduler) executeTaskRun(
 		return
 	}
 
+	if cookie115 != nil {
+		if err := confirm115Deletes(runCtx, backend, diffRes.Actions, remoteSnap, spec.NormalizeNFC); err != nil {
+			finishRun(RunStatusFailed, StatusError, err.Error())
+			return
+		}
+	}
 	if err := s.persistLocalTreeDiff(runCtx, spec.ID, existingLocal, localSnap, hasLocalTreeLoad); err != nil {
 		if finishIfCanceled() {
 			return
@@ -2763,11 +2784,11 @@ func (s *Scheduler) executeTaskRun(
 		}
 		s.mu.Unlock()
 	}
-	if remoteFull || deferUploadOnlyRemoteScan {
+	if remoteFull || deferUploadOnlyRemoteScan || lifePolled {
 		scanFinished := time.Now()
 		s.mu.Lock()
 		tr.lastPollAttemptAt = time.Time{}
-		if remoteFull {
+		if remoteFull || lifePolled {
 			tr.lastPollAt = scanFinished
 			tr.hasCompletedFull = true
 		} else {
@@ -2855,7 +2876,10 @@ func (s *Scheduler) executeTaskRun(
 	// Preserve the incremental delta cursor across our own remote writes: we apply
 	// committed remote mutations directly back into tree_remote after execution so
 	// OneDrive/GDrive stay on incremental Delta instead of falling back to full BFS.
-	if nextCursor != spec.RemoteCursor {
+	if life != nil && !lifePolled && !remoteFull {
+		nextCursor = spec.RemoteCursor
+	}
+	if life == nil && nextCursor != spec.RemoteCursor {
 		if err := s.store.UpdateTaskCursor(runCtx, spec.ID, nextCursor); err != nil {
 			if finishIfCanceled() {
 				return
@@ -2897,7 +2921,8 @@ func (s *Scheduler) executeTaskRun(
 		if err := s.persistRemoteTreeDirty(persistCtx, spec.ID, remoteSnap, execRes.remoteDirtyPaths); err != nil {
 			slog.Warn("could not persist post-execution remote tree", "task_id", spec.ID, "error", err)
 			// Fall back to full rescan next pass if cached remote tree could not be updated.
-			if nextCursor != "" {
+			if nextCursor != "" || life != nil {
+				nextCursor = ""
 				_ = s.store.UpdateTaskCursor(persistCtx, spec.ID, "")
 				s.mu.Lock()
 				tr.spec.RemoteCursor = ""
@@ -3016,6 +3041,15 @@ func (s *Scheduler) executeTaskRun(
 				slog.Warn("could not clear task restore_pending", "task_id", spec.ID, "error", err)
 			}
 		}
+	}
+	if life != nil && nextCursor != spec.RemoteCursor {
+		if err := s.store.UpdateTaskCursor(runCtx, spec.ID, nextCursor); err != nil {
+			finishRun(RunStatusFailed, StatusError, fmt.Sprintf("persist 115 event cursor: %v", err))
+			return
+		}
+		s.mu.Lock()
+		tr.spec.RemoteCursor = nextCursor
+		s.mu.Unlock()
 	}
 	snapshotReady := committedSnapshotValid != nil && !committedFromPersisted &&
 		committedSnapshotValid(committedSnapshotSeq)
