@@ -20,7 +20,7 @@ import (
 
 const (
 	cookieWebAPI     = "https://webapi.115.com"
-	cookieFileList   = "https://aps.115.com/natsort/files.php"
+	cookieFileList   = cookieWebAPI + "/files"
 	cookieUploadAPI  = "https://uplb.115.com"
 	cookieAccountAPI = "https://my.115.com"
 	cookieAppVersion = "36.0.1"
@@ -123,8 +123,8 @@ func (c *Client) verifyCookie(ctx context.Context) (*VerifyResult, error) {
 }
 
 type cookieAccountGate struct {
-	mu sync.Mutex
-	next time.Time
+	mu           sync.Mutex
+	next         time.Time
 	blockedUntil time.Time
 }
 
@@ -144,6 +144,42 @@ func (c *Client) cookieFilesPage(ctx context.Context, cid string, limit, offset 
 }
 
 func (c *Client) cookiePageLocked(ctx context.Context, cid string, limit, offset int64) (*filesListResp, error) {
+	return c.readCookiePage(ctx, cid, limit, offset, false)
+}
+func (c *Client) scanRequest(ctx context.Context, endpoint string, query url.Values, out any) error {
+	gate := c.accountGate()
+	gate.mu.Lock()
+	defer gate.mu.Unlock()
+	if time.Now().Before(gate.blockedUntil) {
+		return fmt.Errorf("%w: 115 账号处于目录扫描冷却期", provider.ErrRecoveryRequired)
+	}
+	if wait := time.Until(gate.next); wait > 0 {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(wait):
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	_, err := c.cookieJSON(ctx, http.MethodGet, endpoint, query, nil, false, out)
+	gate.next = time.Now().Add(2 * time.Second)
+	if err != nil {
+		var apiErr *apiError
+		if errors.As(err, &apiErr) && (apiErr.HTTPStatus == 405 || apiErr.HTTPStatus == 403 || apiErr.Code == 405 || apiErr.Code == 403) {
+			gate.blockedUntil = time.Now().Add(max(30*time.Minute, apiErr.RetryAfter))
+			return fmt.Errorf("%w: 115 Cookie 目录接口拒绝请求，账号暂停扫描至少 30 分钟 (cid=%s): %v", provider.ErrRecoveryRequired, query.Get("cid"), err)
+		}
+		if errors.Is(err, provider.ErrRateLimited) {
+			gate.blockedUntil = time.Now().Add(max(30*time.Minute, provider.RateLimitRetryAfter(err)))
+			return fmt.Errorf("%w: 115 账号目录请求限流: %v", provider.ErrRecoveryRequired, err)
+		}
+		return err
+	}
+	return nil
+}
+func (c *Client) readCookiePage(ctx context.Context, cid string, limit, offset int64, recursive bool) (*filesListResp, error) {
 	query := url.Values{
 		"aid":      {"1"},
 		"cid":      {cid},
@@ -151,7 +187,7 @@ func (c *Client) cookiePageLocked(ctx context.Context, cid string, limit, offset
 		"offset":   {strconv.FormatInt(offset, 10)},
 		"show_dir": {"1"},
 		"fc_mix":   {"0"},
-		"natsort":  {"0"},
+		"cur":      {"1"},
 		"snap":     {"0"},
 		"asc":      {"1"},
 		"o":        {"file_name"},
@@ -159,7 +195,7 @@ func (c *Client) cookiePageLocked(ctx context.Context, cid string, limit, offset
 	}
 	var out struct {
 		CID   flexString `json:"cid"`
-		Count flexInt64  `json:"count"`
+		Count *flexInt64 `json:"count"`
 		Files []struct {
 			FID      flexString `json:"fid"`
 			CID      flexString `json:"cid"`
@@ -172,44 +208,30 @@ func (c *Client) cookiePageLocked(ctx context.Context, cid string, limit, offset
 			UploadAt flexInt64  `json:"tp"`
 		} `json:"data"`
 	}
-	gate := c.accountGate()
-	gate.mu.Lock()
-	defer gate.mu.Unlock()
-	if time.Now().Before(gate.blockedUntil) {
-		return nil, fmt.Errorf("%w: 115 账号处于目录扫描冷却期", provider.ErrRecoveryRequired)
+	endpoint := cookieFileList
+	if recursive {
+
+		query.Set("cur", "0")
+		query.Set("show_dir", "0")
+		query.Set("count_folders", "0")
 	}
-	if wait := time.Until(gate.next); wait > 0 {
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(wait):
-		}
-	}
-	if err := ctx.Err(); err != nil {
+	if err := c.scanRequest(ctx, endpoint, query, &out); err != nil {
 		return nil, err
 	}
-	_, err := c.cookieJSON(ctx, http.MethodGet, cookieFileList, query, nil, false, &out)
-	gate.next = time.Now().Add(time.Second)
-	if err != nil {
-		var apiErr *apiError
-		if errors.As(err, &apiErr) && apiErr.HTTPStatus == http.StatusMethodNotAllowed {
-			gate.blockedUntil = time.Now().Add(5 * time.Minute)
-			return nil, fmt.Errorf("%w: 115 Cookie 目录接口返回 405，账号暂停扫描五分钟 (cid=%s): %v", provider.ErrRecoveryRequired, cid, err)
-		}
-		if errors.Is(err, provider.ErrRateLimited) {
-			gate.blockedUntil = time.Now().Add(max(5*time.Minute, provider.RateLimitRetryAfter(err)))
-			return nil, fmt.Errorf("%w: 115 账号目录请求限流: %v", provider.ErrRecoveryRequired, err)
-		}
-		return nil, err
+	if out.Count == nil || out.Files == nil || (*out.Count == 0 && len(out.Files) > 0) {
+		return nil, fmt.Errorf("%w: invalid 115 page for %s", ErrInconsistentListing, cid)
 	}
 	if string(out.CID) != cid {
-		return nil, fmt.Errorf("%w: 115 Cookie 连接无法访问目录 CID %s", provider.ErrNotFound, cid)
+		return nil, fmt.Errorf("%w: 115 Cookie 连接无法访问目录 CID %s", ErrInconsistentListing, cid)
 	}
-	page := &filesListResp{Count: out.Count, Data: make([]fileItem, 0, len(out.Files))}
+	page := &filesListResp{Count: *out.Count, Data: make([]fileItem, 0, len(out.Files))}
 	for _, file := range out.Files {
 		fid, pid, kind := file.FID, file.CID, flexString("1")
 		if fid == "" {
 			fid, pid, kind = file.CID, file.PID, "0"
+		}
+		if recursive && (kind == "0" || pid == "") {
+			return nil, ErrInconsistentListing
 		}
 		if fid == "" || file.Name == "" {
 			return nil, errors.New("pan115 Cookie 文件列表缺少文件 ID 或名称")
@@ -335,7 +357,7 @@ func (c *Client) cookieAPIError(code int64, message string, headers http.Header)
 	switch {
 	case aErr.isAuthError() || code == 990001 || strings.Contains(message, "请先登录") || strings.Contains(message, "请重新登录"):
 		return fmt.Errorf("%w: 115 Cookie 已失效，请更新 Cookie", provider.ErrAuthExpired)
-	case aErr.isRateLimited():
+	case aErr.isRateLimited() || strings.Contains(message, "验证码") || strings.Contains(message, "风控") || strings.Contains(message, "操作频繁"):
 		c.onRateLimit(retryAfter)
 		return &provider.RateLimitError{RetryAfter: retryAfter, Message: "115 Cookie API 请求过于频繁"}
 	case code == 70005 || code == 231011 || code == 50015:
@@ -389,7 +411,7 @@ func (c *Client) cookieRequest(ctx context.Context, method, endpoint string, que
 		return nil, nil, &provider.RateLimitError{RetryAfter: retryAfter, Message: "115 Cookie API 请求过于频繁"}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, nil, &apiError{HTTPStatus: resp.StatusCode, Message: "115 Cookie API 请求失败"}
+		return nil, nil, &apiError{HTTPStatus: resp.StatusCode, RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After")), Message: "115 Cookie API 请求失败"}
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	return raw, resp.Header, err

@@ -28,8 +28,10 @@ export default function ProviderPickerWall({
           <Col key={drv} xs={24} sm={12} md={8} xl={compact ? 8 : 6}>
             <div
               role="button"
+              aria-pressed={isSelected}
+              className="os-provider"
               tabIndex={0}
-              style={{ cursor: 'pointer' }}
+              style={{ cursor: 'pointer', borderRadius: 16 }}
               onClick={() => onSelectDriver(drv)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -42,6 +44,8 @@ export default function ProviderPickerWall({
                 shadows="hover"
                 bodyStyle={{ padding: compact ? '10px 12px' : '12px 14px' }}
                 style={{
+                  borderRadius: 16,
+                  boxShadow: isSelected ? '0 0 0 2px var(--semi-color-primary-light-default)' : undefined,
                   borderColor: isSelected ? 'var(--semi-color-primary)' : undefined,
                   backgroundColor: isSelected
                     ? 'var(--semi-color-primary-light-default)'
@@ -89,6 +93,14 @@ export default function ProviderPickerWall({
       )}
 
       {renderGrid(DRIVER_ORDER)}
+      {selectedDriver === 'pan115' && (
+        <div role="note" style={{ padding: '12px 16px', borderRadius: 14, background: 'var(--semi-color-fill-0)' }}>
+          <Text strong>Cookie 目录扫描</Text>
+          <div style={{ marginTop: 4 }}>
+            <Text type="secondary" size="small">批量读取目录和文件。同一账号每次请求结束后至少等待 2 秒，遇到限流暂停至少 30 分钟。</Text>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

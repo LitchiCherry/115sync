@@ -47,7 +47,7 @@ func TestPan115CookieVerifyAndFiles(t *testing.T) {
 			fmt.Fprint(w, `{"state":true,"data":{"user_id":"12","user_name":"个人账号"}}`)
 		case "/files/index_info":
 			fmt.Fprint(w, `{"state":true,"data":{"space_info":{"all_total":{"size":"4000"},"all_use":{"size":1200},"all_remain":{"size":"2800"}}}}`)
-		case "/natsort/files.php":
+		case "/files":
 			if r.URL.Query().Get("cid") != "100" || r.URL.Query().Get("limit") != "1" {
 				t.Errorf("unexpected file list query %v", r.URL.Query())
 			}

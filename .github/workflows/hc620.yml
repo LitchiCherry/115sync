@@ -21,6 +21,12 @@ jobs:
           node-version: 24
       - run: npm ci --prefix web --no-audit --no-fund
       - run: make web
+      - run: go test ./internal/provider/pan115 -run 'TestCookieTree|TestPan115Cookie' -count=1
+      - name: Render provider picker in Chromium
+        working-directory: web
+        run: |
+          ./node_modules/.bin/playwright-core install chromium
+          node tests/provider-render.mjs
       - run: make build-linux-amd64 VERSION="$(cat VERSION)"
       - name: Package FPK
         run: |

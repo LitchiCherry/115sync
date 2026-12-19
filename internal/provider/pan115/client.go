@@ -268,7 +268,9 @@ func (c *Client) List(ctx context.Context, remotePath string) ([]provider.Remote
 		entries []Entry
 		err     error
 	)
-	if clean == "" {
+	if scan := provider.FullListing(ctx); scan != nil && c.cookie != "" {
+		entries, err = c.scanEntries(ctx, scan, clean)
+	} else if clean == "" {
 		entries, err = c.listDir(ctx, c.rootFolderID, "")
 	} else {
 		dirFID, ok := c.cache.getPathFID(clean)
@@ -797,6 +799,9 @@ func (c *Client) listDirRaw(ctx context.Context, parentFID string) ([]Entry, err
 }
 
 func (c *Client) listDirPages(ctx context.Context, parentFID string) ([]Entry, error) {
+	return c.readPages(ctx, parentFID, false)
+}
+func (c *Client) readPages(ctx context.Context, parentFID string, recursive bool) ([]Entry, error) {
 	limit := int64(c.pageSize)
 	var (
 		offset      int64
@@ -808,7 +813,7 @@ func (c *Client) listDirPages(ctx context.Context, parentFID string) ([]Entry, e
 		var page *filesListResp
 		var err error
 		if c.cookie != "" {
-			page, err = c.cookiePageLocked(ctx, parentFID, limit, offset)
+			page, err = c.readCookiePage(ctx, parentFID, limit, offset, recursive)
 		} else {
 			page, err = c.apiGetFilesPage(ctx, parentFID, limit, offset)
 		}

@@ -800,6 +800,7 @@ func scanRemoteFullBFS(
 	frontier := []bfsRemoteDir{{}}
 	visited := map[string]bool{"": true}
 	workers := remoteListConcurrency(backend, caps)
+	listingCtx := provider.WithFullListing(ctx)
 	var cachedChildren map[string][]string
 	if reuseDirCache && caps.DirChangeToken != provider.DirChangeTokenNone && len(existing) > 0 {
 		cachedChildren = make(map[string][]string)
@@ -810,7 +811,7 @@ func scanRemoteFullBFS(
 	}
 
 	for len(frontier) > 0 {
-		listed, err := listRemoteDirBatch(ctx, backend, frontier, workers)
+		listed, err := listRemoteDirBatch(listingCtx, backend, frontier, workers)
 		if err != nil {
 			if len(frontier) == 1 && frontier[0].rawDir == "" && allowMissingRoot && errors.Is(err, provider.ErrNotFound) {
 				return out, issues, nil
