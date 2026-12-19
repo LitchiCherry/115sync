@@ -179,15 +179,8 @@ func (c *Client) cookiePageLocked(ctx context.Context, cid string, limit, offset
 		if !errors.As(err, &apiErr) || apiErr.HTTPStatus != http.StatusMethodNotAllowed {
 			return nil, err
 		}
-		if c.useWebList {
-			c.nextList = time.Now().Add(30 * time.Second)
-			return nil, fmt.Errorf("115 Cookie 备用目录接口也返回 405，暂停请求，请稍后重试 (cid=%s): %w", cid, err)
-		}
-		c.useWebList = true
-		c.nextList = time.Now().Add(3 * time.Second)
-		if offset != 0 {
-			return nil, errRestartCookieList
-		}
+		c.nextList = time.Now().Add(5 * time.Minute)
+		return nil, fmt.Errorf("%w: 115 Cookie 目录接口返回 405，已停止扫描，请稍后手动重试 (cid=%s): %v", provider.ErrRecoveryRequired, cid, err)
 	}
 	if string(out.CID) != cid {
 		return nil, fmt.Errorf("%w: 115 Cookie 连接无法访问目录 CID %s", provider.ErrNotFound, cid)

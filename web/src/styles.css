@@ -3520,3 +3520,18 @@ h4.semi-typography.cs-kpi-value {
   margin-top: 6px;
   min-width: 0;
 }
+
+/* HC620 Helper inspired floating workspace; retain existing accent. */
+:root { --fn-radius-sm: 10px; --fn-radius-md: 16px; --os-canvas: #f2f2f7; --os-panel: #ffffff; --os-card: #f7f7fa; }
+html[data-theme='dark'], body[theme-mode='dark'] { --os-canvas: #0c0c0d; --os-panel: #1c1c1e; --os-card: #262628; }
+.cs-shell, .cs-body { background: var(--os-canvas); }
+.cs-body { gap: 10px; padding: 8px 10px 10px; }
+.cs-sidebar, .cs-main { background: var(--os-panel); border: 0; border-radius: 20px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+.cs-sidebar-head, .cs-sidebar-top-actions, .cs-sidebar-footer, .cs-conn-header,
+.cs-tabs-wrap > .semi-tabs > .semi-tabs-bar { background: var(--os-panel); }
+.cs-conn-item.semi-list-item { border-radius: 12px; }
+.cs-conn-item-active.semi-list-item::before { display: none; }
+.cs-main .semi-card { background: var(--os-card); border-radius: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.cs-shell .semi-button:not(.semi-button-with-icon-only) { border-radius: 999px; }
+.cs-shell .semi-tag { border-radius: 999px; }
+@media (max-width: 767px) { .cs-body { padding: 4px; gap: 0; } .cs-main { border-radius: 14px; } }
