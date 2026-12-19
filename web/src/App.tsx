@@ -22,6 +22,7 @@ import {
 } from '@douyinfe/semi-ui';
 import {
   IconAlertTriangle,
+  IconCalendar,
   IconChevronDown,
   IconClose,
   IconHistory,
@@ -99,6 +100,14 @@ function ModalLoading(): JSX.Element {
 }
 
 type ConnectionTabKey = 'overview' | 'tasks' | 'schedule' | 'settings' | 'history';
+const consolePages = [
+  { key: 'overview', title: '连接总览', icon: IconMenu },
+  { key: 'tasks', title: '任务列表', icon: IconSync },
+  { key: 'history', title: '历史记录', icon: IconHistory },
+  { key: 'schedule', title: '同步计划', icon: IconCalendar },
+  { key: 'settings', title: '连接设置', icon: IconSetting },
+] as const satisfies ReadonlyArray<{ key: ConnectionTabKey; title: string; icon: typeof IconMenu }>;
+
 type GlobalHistoryTabKey = 'logs' | 'conflicts' | 'runs';
 
 interface RemoteHealthSummary {
@@ -1160,7 +1169,7 @@ export default function App() {
   );
 
   return (
-    <Layout className="cs-shell">
+    <Layout className="cs-shell cs-console">
       {/* Main Workspace Area */}
       {remotesLoading && !serviceUnavailable ? (
         <AppShellSkeleton />
@@ -1278,6 +1287,28 @@ export default function App() {
           {/* Desktop Left Connection Sidebar (Synology Master List) */}
           {!isMobile && (
             <Layout.Sider className="cs-sidebar" style={{ width: 'var(--cs-sidebar-width)' }}>
+              <div className="cs-console-brand">
+                <span className="cs-console-mark" aria-hidden="true">115</span>
+                <strong>115sync</strong>
+                <span className="cs-console-platform">fnOS</span>
+              </div>
+              {selectedRemote && (
+                <nav className="cs-console-nav" aria-label="连接导航">
+                  {consolePages.map(({ key, title, icon: Icon }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-current={activeTab === key ? 'page' : undefined}
+                      onClick={() => handleSwitchTab(key)}
+                    >
+                      <Icon />
+                      <span>{title}</span>
+                      {key === 'tasks' && <small>{selectedTasks.length}</small>}
+                      {key === 'history' && selectedConflictCount > 0 && <small className="cs-console-attention">{selectedConflictCount}</small>}
+                    </button>
+                  ))}
+                </nav>
+              )}
               {renderSidebarContent(false)}
             </Layout.Sider>
           )}
@@ -1485,73 +1516,97 @@ export default function App() {
               )}
 
               {/* 5 Connection-Level Synology Tabs */}
+              {!isMobile && (
+                <header className="cs-console-header">
+                  <div className="cs-console-heading">
+                    <h1>{consolePages.find((page) => page.key === activeTab)?.title}</h1>
+                    <span title={selectedRemote.name}>{selectedRemote.name}</span>
+                  </div>
+                  <div className="cs-tab-bar-actions">
+                    <ActivityPopover
+                      stats={stats}
+                      speedHistory={speedHistory}
+                      activeTransfers={transferSnapshot.transfers}
+                      remotes={remotes}
+                      tasks={tasks}
+                    />
+                    <Button
+                      size="small"
+                      theme="solid"
+                      type="primary"
+                      icon={<IconSync />}
+                      loading={bulkActionLoading}
+                      disabled={
+                        selectedTasks.length === 0 || selectedRemote.status === 'auth_expired'
+                      }
+                      onClick={() => void handleRunRemote(selectedRemote)}
+                    >
+                      启动
+                    </Button>
+                    {selectedHealth.allPaused ? (
+                      <Button
+                        size="small"
+                        theme="light"
+                        type="tertiary"
+                        icon={<IconPlay />}
+                        loading={bulkActionLoading}
+                        onClick={() => void handleResumeRemote(selectedRemote)}
+                      >
+                        恢复
+                      </Button>
+                    ) : (
+                      <Button
+                        size="small"
+                        theme="light"
+                        type="tertiary"
+                        icon={<IconPause />}
+                        loading={bulkActionLoading}
+                        disabled={selectedTasks.length === 0}
+                        onClick={() => void handlePauseRemote(selectedRemote)}
+                      >
+                        暂停
+                      </Button>
+                    )}
+                    <Tooltip content="刷新连接与任务状态" position="bottomRight">
+                      <Button
+                        size="small"
+                        theme="borderless"
+                        type="tertiary"
+                        icon={<IconRefresh />}
+                        loading={remotesFetching || tasksFetching}
+                        onClick={refreshAll}
+                        aria-label="刷新"
+                      />
+                    </Tooltip>
+                    <Button
+                      size="small"
+                      theme="borderless"
+                      type="tertiary"
+                      icon={darkMode ? <IconSunStroked /> : <IconMoonStroked />}
+                      onClick={toggleTheme}
+                      aria-label="切换主题"
+                    />
+                    <Button
+                      size="small"
+                      theme="solid"
+                      type="primary"
+                      icon={<IconPlus />}
+                      onClick={() => {
+                        setEditingTask(null);
+                        setTaskModalOpen(true);
+                      }}
+                    >
+                      新建任务
+                    </Button>
+                  </div>
+                </header>
+              )}
               <div className="cs-tabs-wrap">
                 <Tabs
                   type="line"
                   activeKey={activeTab}
                   onChange={(k) => handleSwitchTab(k as ConnectionTabKey)}
                   keepDOM={false}
-                  tabBarExtraContent={
-                    isMobile ? undefined : (
-                      <div className="cs-tab-bar-actions">
-                        <ActivityPopover
-                          stats={stats}
-                          speedHistory={speedHistory}
-                          activeTransfers={transferSnapshot.transfers}
-                          remotes={remotes}
-                          tasks={tasks}
-                        />
-                        <Button
-                          size="small"
-                          theme="solid"
-                          type="primary"
-                          icon={<IconSync />}
-                          loading={bulkActionLoading}
-                          disabled={
-                            selectedTasks.length === 0 || selectedRemote.status === 'auth_expired'
-                          }
-                          onClick={() => void handleRunRemote(selectedRemote)}
-                        >
-                          启动
-                        </Button>
-                        {selectedHealth.allPaused ? (
-                          <Button
-                            size="small"
-                            theme="light"
-                            type="tertiary"
-                            icon={<IconPlay />}
-                            loading={bulkActionLoading}
-                            onClick={() => void handleResumeRemote(selectedRemote)}
-                          >
-                            恢复
-                          </Button>
-                        ) : (
-                          <Button
-                            size="small"
-                            theme="light"
-                            type="tertiary"
-                            icon={<IconPause />}
-                            loading={bulkActionLoading}
-                            disabled={selectedTasks.length === 0}
-                            onClick={() => void handlePauseRemote(selectedRemote)}
-                          >
-                            暂停
-                          </Button>
-                        )}
-                        <Tooltip content="刷新连接与任务状态" position="bottomRight">
-                          <Button
-                            size="small"
-                            theme="borderless"
-                            type="tertiary"
-                            icon={<IconRefresh />}
-                            loading={remotesFetching || tasksFetching}
-                            onClick={refreshAll}
-                            aria-label="刷新"
-                          />
-                        </Tooltip>
-                      </div>
-                    )
-                  }
                 >
                   <TabPane tab="总览" itemKey="overview">
                     <div className="cs-tab-pane">

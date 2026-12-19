@@ -1,0 +1,212 @@
+.cs-console {
+  --console-bg: #f3f6fa;
+  --console-panel: #fff;
+  --console-line: #dde5ef;
+  --console-text: #17263b;
+  --console-muted: #536781;
+  --console-active: #e9f1ff;
+  --console-accent: #2057ac;
+  --cs-sidebar-width: 232px;
+  color: var(--console-text);
+  background: var(--console-bg);
+}
+
+html[data-theme='dark'] .cs-console,
+body[theme-mode='dark'] .cs-console {
+  --console-bg: #0c1421;
+  --console-panel: #131f30;
+  --console-line: #28384e;
+  --console-text: #e7effb;
+  --console-muted: #a1b4d0;
+  --console-active: #203656;
+  --console-accent: #97bdff;
+}
+
+.cs-console .cs-body {
+  background: var(--console-bg);
+}
+
+.cs-console :is(.cs-sidebar, .cs-main, .cs-mobile-header) {
+  background: var(--console-panel);
+  box-shadow: none;
+}
+
+.cs-console :is(.cs-sidebar-top-actions, .cs-sidebar-footer, .cs-tabs-wrap > .semi-tabs > .semi-tabs-bar) {
+  background: var(--console-panel);
+}
+
+.cs-console .cs-tabs-wrap > .semi-tabs > .semi-tabs-content {
+  background: var(--console-bg);
+}
+
+.cs-console .cs-main .semi-card {
+  background: var(--console-panel);
+  border: 1px solid var(--console-line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.cs-console .cs-main .semi-button:not(.semi-button-with-icon-only) {
+  border-radius: 8px;
+}
+
+.cs-console .cs-metric-value {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+
+.cs-console .cs-metric-label {
+  color: var(--console-muted);
+}
+
+.cs-console :is(.semi-table-thead > .semi-table-row > .semi-table-row-head, .cs-overview-task-list) {
+  border-color: var(--console-line);
+}
+
+.cs-console-brand {
+  min-height: 58px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-bottom: 1px solid var(--console-line);
+  flex-shrink: 0;
+}
+
+.cs-console-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: #fff;
+  background: #245dc3;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cs-console-platform {
+  color: var(--console-muted);
+  font-size: 11px;
+}
+
+.cs-console-nav {
+  display: grid;
+  gap: 3px;
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--console-line);
+  flex-shrink: 0;
+}
+
+.cs-console-nav button {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--console-muted);
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cs-console-nav button:hover,
+.cs-console-nav button[aria-current='page'] {
+  color: var(--console-accent);
+  background: var(--console-active);
+}
+
+.cs-console-nav button[aria-current='page'] {
+  font-weight: 600;
+}
+
+.cs-console-nav button:focus-visible {
+  outline: 2px solid var(--console-accent);
+  outline-offset: -2px;
+}
+
+.cs-console-nav small {
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--console-bg);
+}
+
+.cs-console-nav .cs-console-attention {
+  color: var(--semi-color-warning);
+}
+
+.cs-console-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  min-height: 58px;
+  border-bottom: 1px solid var(--console-line);
+  flex-shrink: 0;
+}
+
+.cs-console-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cs-console-heading h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.cs-console-heading > span {
+  color: var(--console-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+@media (min-width: 1024px) {
+  .cs-console .cs-body {
+    padding: 0;
+    gap: 0;
+  }
+
+  .cs-console :is(.cs-sidebar, .cs-main) {
+    border-radius: 0;
+  }
+
+  .cs-console .cs-sidebar {
+    border-right: 1px solid var(--console-line);
+  }
+
+  .cs-console .cs-tabs-wrap > .semi-tabs > .semi-tabs-bar {
+    display: none;
+  }
+
+  .cs-console .cs-overview-split {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+
+  .cs-console .cs-console-task-summary {
+    order: -1;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1200px) {
+  .cs-console-heading > span {
+    display: none;
+  }
+
+  .cs-console-header .cs-tab-bar-actions {
+    gap: 4px;
+  }
+}

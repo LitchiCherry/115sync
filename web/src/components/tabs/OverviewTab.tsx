@@ -775,6 +775,7 @@ export default function OverviewTab({
       {/* 2-Column Content Grid */}
       <div className="cs-overview-split">
         <Card
+          className="cs-console-queue"
           title="同步任务队列"
           headerExtraContent={remoteTransfers.length > 0 && (
             <Text size="small" type="tertiary" className="cs-mono">
@@ -876,16 +877,16 @@ export default function OverviewTab({
         </Card>
 
         <Card
+          className="cs-console-task-summary"
           title="同步任务概览"
           headerExtraContent={tasks.length > 0 && (
             <Button
               size="small"
               theme="borderless"
               type="primary"
-              icon={<IconPlus />}
-              onClick={onCreateTask}
+              onClick={() => onSwitchTab('tasks')}
             >
-              新建任务
+              查看全部
             </Button>
           )}
           headerStyle={{ padding: cardHeaderPadding }}

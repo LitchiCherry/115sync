@@ -6,6 +6,7 @@ import { IllustrationFailure, IllustrationFailureDark } from '@douyinfe/semi-ill
 import zh_CN from '@douyinfe/semi-ui/lib/es/locale/source/zh_CN';
 import '@douyinfe/semi-ui/dist/css/semi.min.css';
 import './styles.css';
+import './console.css';
 import App from './App';
 
 const THEME_STORAGE_KEY = 'opensync-theme';

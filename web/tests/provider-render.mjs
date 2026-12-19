@@ -80,6 +80,24 @@ try {
     assert.equal(await page.locator('.cs-health-list').getByText('/vol/mirror', {exact:true}).count(), 0);
     assert.equal(await page.getByText(/已核验 13 个文件/).count(), 0);
     await page.screenshot({path:'/tmp/provider-overview-'+width+'.png',fullPage:true});
+    await page.route('**/api/v1/remotes', route => route.fulfill({json:{data:[
+      {id:'115',name:'测试 115 网盘',driver:'pan115',status:'ready',config:{},last_error:''},
+    ]}}));
+    await page.route('**/api/v1/tasks', route => route.fulfill({json:{data:[]}}));
+    await page.goto('http://127.0.0.1:5176/');
+    if (width >= 1024) {
+      const nav = page.getByRole('navigation', {name:'连接导航'});
+      await nav.getByRole('button', {name:/连接总览/}).waitFor();
+      await nav.getByRole('button', {name:/任务列表/}).click();
+      await page.getByRole('heading', {name:'任务列表', exact:true}).waitFor();
+      assert.equal(await nav.getByRole('button', {name:/任务列表/}).getAttribute('aria-current'), 'page');
+      await page.getByRole('button', {name:'切换主题', exact:true}).click();
+    } else {
+      await page.locator('.cs-mobile-header').waitFor();
+      assert.equal(await page.getByRole('navigation', {name:'连接导航'}).count(), 0);
+    }
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.screenshot({path:'/tmp/provider-console-'+width+'.png',fullPage:true});
     assert.deepEqual(errors,[]);
     await page.close();
   }
