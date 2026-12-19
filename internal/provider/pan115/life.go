@@ -135,10 +135,7 @@ func (g *cookieAccountGate) check(ctx context.Context, uid string) error {
 		g.loaded = true
 	}
 	if time.Now().Before(g.blockedUntil) {
-		return fmt.Errorf("%w: %w", provider.ErrRecoveryRequired, &provider.RateLimitError{
-			RetryAfter: time.Until(g.blockedUntil),
-			Message:    fmt.Sprintf("115 账号暂停至 %s", g.blockedUntil.Format(time.RFC3339)),
-		})
+		return g.cooldownError(nil)
 	}
 	return nil
 }

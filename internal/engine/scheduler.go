@@ -1850,18 +1850,14 @@ func (s *Scheduler) executeTaskRun(
 		}
 		s.mu.Unlock()
 
-		var delay time.Duration
+		base, maxDelay := defaultFailureBackoffBase, defaultFailureBackoffMax
 		if isPartial {
-			shift := min(failures-1, 5)
-			delay = min(defaultPartialRetryBase<<shift, defaultPartialRetryMax)
-		} else {
-			shift := min(failures-1, 5)
-			delay = min(defaultFailureBackoffBase<<shift, defaultFailureBackoffMax)
+			base, maxDelay = defaultPartialRetryBase, defaultPartialRetryMax
 		}
-		if isRateLimited && hint > delay {
-			delay = hint
+		delay := provider.JitterDuration(min(base<<min(failures-1, 5), maxDelay))
+		if isRateLimited {
+			delay = max(delay, hint)
 		}
-		delay = provider.JitterDuration(delay)
 		nextAt := now.Add(delay)
 		s.mu.Lock()
 		tr.retryAfter = nextAt
@@ -2751,7 +2747,11 @@ func (s *Scheduler) executeTaskRun(
 
 	if cookie115 != nil {
 		if err := confirm115Deletes(runCtx, backend, diffRes.Actions, remoteSnap, spec.NormalizeNFC); err != nil {
-			finishRun(RunStatusFailed, StatusError, err.Error())
+			if finishIfCanceled() {
+				return
+			}
+			nextAt := recordBackoff(false, errors.Is(err, provider.ErrRateLimited), provider.RateLimitRetryAfter(err))
+			finishRunWithNext(RunStatusFailed, StatusError, err.Error(), nextAt)
 			return
 		}
 	}

@@ -187,34 +187,35 @@ func (c *Client) withAccount(ctx context.Context, do func() error) (result error
 		return err
 	}
 	err := do()
-	gate.next = time.Now().Add(2 * time.Second)
-	if err != nil {
-		var apiErr *apiError
-		if errors.Is(err, errCookieEnvelope) {
-			gate.blockedUntil = time.Now().Add(30 * time.Minute)
-			return fmt.Errorf("%w: %w", provider.ErrRecoveryRequired, &provider.RateLimitError{
-				RetryAfter: time.Until(gate.blockedUntil),
-				Message:    fmt.Sprintf("115 账号暂停至 %s：%v", gate.blockedUntil.Format(time.RFC3339), err),
-			})
-		}
-		if errors.As(err, &apiErr) && (apiErr.HTTPStatus == 405 || apiErr.HTTPStatus == 403 || apiErr.Code == 405 || apiErr.Code == 403) {
-			gate.blockedUntil = time.Now().Add(max(30*time.Minute, apiErr.RetryAfter))
-			return fmt.Errorf("%w: %w", provider.ErrRecoveryRequired, &provider.RateLimitError{
-				RetryAfter: time.Until(gate.blockedUntil),
-				Message:    fmt.Sprintf("115 账号暂停至 %s：%v", gate.blockedUntil.Format(time.RFC3339), err),
-			})
-		}
-		if errors.Is(err, provider.ErrRateLimited) {
-			gate.blockedUntil = time.Now().Add(max(30*time.Minute, provider.RateLimitRetryAfter(err)))
-			return fmt.Errorf("%w: %w", provider.ErrRecoveryRequired, &provider.RateLimitError{
-				RetryAfter: time.Until(gate.blockedUntil),
-				Message:    fmt.Sprintf("115 账号暂停至 %s：%v", gate.blockedUntil.Format(time.RFC3339), err),
-			})
-		}
+	now := time.Now()
+	gate.next = now.Add(2 * time.Second)
+	var responseError *apiError
+	var retryAfter time.Duration
+	switch {
+	case errors.Is(err, errCookieEnvelope):
+		retryAfter = 30 * time.Minute
+	case errors.As(err, &responseError) && (responseError.HTTPStatus == 405 || responseError.HTTPStatus == 403 || responseError.Code == 405 || responseError.Code == 403):
+		retryAfter = max(30*time.Minute, responseError.RetryAfter)
+	case errors.Is(err, provider.ErrRateLimited):
+		retryAfter = max(30*time.Minute, provider.RateLimitRetryAfter(err))
+	default:
 		return err
 	}
-	return nil
+	gate.blockedUntil = now.Add(retryAfter)
+	return gate.cooldownError(err)
 }
+
+func (g *cookieAccountGate) cooldownError(cause error) error {
+	message := fmt.Sprintf("115 账号暂停至 %s", g.blockedUntil.Format(time.RFC3339))
+	if cause != nil {
+		message += "：" + cause.Error()
+	}
+	return fmt.Errorf("%w: %w", provider.ErrRecoveryRequired, &provider.RateLimitError{
+		RetryAfter: time.Until(g.blockedUntil),
+		Message:    message,
+	})
+}
+
 func (c *Client) readCookiePage(ctx context.Context, cid string, limit, offset int64, recursive bool) (*filesListResp, error) {
 	return c.readCookiePageWithTimeout(ctx, cid, limit, offset, recursive, 0)
 }

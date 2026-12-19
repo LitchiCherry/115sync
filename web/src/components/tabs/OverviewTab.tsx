@@ -39,6 +39,7 @@ import {
   type TaskTransferProgress,
   type TransferLogItem,
 } from '../../lib/api';
+import { TaskScanActivity, useTaskScanProgress } from '../TaskScanActivity';
 import { isTrimAclPermissionError } from '../../lib/aclDiagnosis';
 import { describeRemoteError } from '../../lib/remoteError';
 import {
@@ -176,6 +177,7 @@ export default function OverviewTab({
     JSON.stringify([remote.id, remote.proxy_url]),
   );
   const [triggeringTaskId, setTriggeringTaskId] = useState<string | null>(null);
+  const scanProgress = useTaskScanProgress(tasks);
   const { data: recentLogsPage, isFetching: logsLoading } = useQuery({
     queryKey: ['transfer-logs', 'overview', remote.id, tasks.length],
     staleTime: 0,
@@ -947,6 +949,7 @@ export default function OverviewTab({
               renderItem={(task) => {
                 const modeLabel = SYNOLOGY_MODE_LABELS[task.mode]?.short ?? task.mode;
                 const isRun = ['running', 'scanning', 'diffing'].includes(task.status);
+                const scan = task.status === 'scanning' ? scanProgress.data?.scan_progress?.[task.id] : undefined;
                 const isErr =
                   task.status === 'circuit_open' ||
                   task.status === 'error' ||
@@ -1018,6 +1021,7 @@ export default function OverviewTab({
                             </div>
                           );
                         })}
+                        {scan && <TaskScanActivity scan={scan} sampledAt={scanProgress.dataUpdatedAt} />}
                         <Space spacing={6} style={{ marginTop: 3 }} wrap>
                           <StatusTag
                             label={getStatusTagMeta(task.status).label}

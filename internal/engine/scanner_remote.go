@@ -282,13 +282,7 @@ func scanRemotePartialDirsWithIssues(
 			rawDir = dirEntry.ActualPath()
 		}
 
-		var rawItems []provider.RemoteEntry
-		reportRemoteListing(ctx, rawDir, nil, true)
-		err := scanRemoteRetry(ctx, backend, func() error {
-			var lerr error
-			rawItems, lerr = backend.List(remoteListingContext(ctx, rawDir), rawDir)
-			return lerr
-		})
+		rawItems, err := listRemoteDir(ctx, backend, rawDir)
 		if err != nil {
 			if errors.Is(err, provider.ErrNotFound) && dir != "" {
 				delete(out, dir)
@@ -300,10 +294,9 @@ func scanRemotePartialDirsWithIssues(
 				}
 				continue
 			}
-			return nil, issues, fmt.Errorf("list remote %q: %w", rawDir, err)
+			return nil, issues, err
 		}
 
-		reportRemoteListing(ctx, rawDir, rawItems, false)
 		filtered, err := normalizeListedItems(rawDir, rawItems, caps, false)
 		if err != nil {
 			return nil, issues, err
@@ -942,6 +935,22 @@ func restoreCachedSubtree(root string, out map[string]RemoteEntry, existing map[
 	return nil
 }
 
+func listRemoteDir(ctx context.Context, backend provider.Backend, dir string) ([]provider.RemoteEntry, error) {
+	var entries []provider.RemoteEntry
+	reportRemoteListing(ctx, dir, nil, true)
+	listCtx := remoteListingContext(ctx, dir)
+	err := scanRemoteRetry(listCtx, backend, func() error {
+		var err error
+		entries, err = backend.List(listCtx, dir)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list remote %q: %w", dir, err)
+	}
+	reportRemoteListing(ctx, dir, entries, false)
+	return entries, nil
+}
+
 // listRemoteDirBatch lists all directories in dirs with at most workers
 // in-flight List calls. Results are indexed like dirs; the first error cancels
 // the remaining listings.
@@ -958,17 +967,10 @@ func listRemoteDirBatch(ctx context.Context, backend provider.Backend, dirs []bf
 	}
 	if workers == 1 {
 		for i, dir := range dirs {
-			var rawItems []provider.RemoteEntry
-			reportRemoteListing(ctx, dir.rawDir, nil, true)
-			err := scanRemoteRetry(ctx, backend, func() error {
-				var lerr error
-				rawItems, lerr = backend.List(remoteListingContext(ctx, dir.rawDir), dir.rawDir)
-				return lerr
-			})
+			rawItems, err := listRemoteDir(ctx, backend, dir.rawDir)
 			if err != nil {
-				return nil, fmt.Errorf("list remote %q: %w", dir.rawDir, err)
+				return nil, err
 			}
-			reportRemoteListing(ctx, dir.rawDir, rawItems, false)
 			results[i] = rawItems
 		}
 		return results, nil
@@ -996,18 +998,11 @@ func listRemoteDirBatch(ctx context.Context, backend provider.Backend, dirs []bf
 			defer wg.Done()
 			for i := range jobs {
 				dir := dirs[i]
-				var rawItems []provider.RemoteEntry
-				reportRemoteListing(workerCtx, dir.rawDir, nil, true)
-				err := scanRemoteRetry(workerCtx, backend, func() error {
-					var lerr error
-					rawItems, lerr = backend.List(remoteListingContext(workerCtx, dir.rawDir), dir.rawDir)
-					return lerr
-				})
+				rawItems, err := listRemoteDir(workerCtx, backend, dir.rawDir)
 				if err != nil {
-					fail(fmt.Errorf("list remote %q: %w", dir.rawDir, err))
+					fail(err)
 					return
 				}
-				reportRemoteListing(workerCtx, dir.rawDir, rawItems, false)
 				results[i] = rawItems
 			}
 		}()
