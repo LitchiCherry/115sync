@@ -437,7 +437,7 @@ export default function GlobalSettingsModal({
     try {
       const ok = await openFnOSAppSettings();
       if (!ok) {
-        notify.warning('未能唤起系统应用设置，请从桌面「应用中心 → OpenSync → 应用设置」手动打开');
+        notify.warning('未能唤起系统应用设置，请从桌面「应用中心 → 115sync → 应用设置」手动打开');
       }
     } finally {
       setOpeningSettings(false);
@@ -1506,7 +1506,7 @@ export default function GlobalSettingsModal({
                         layout="horizontal"
                         compact
                         title="暂无已授权的 fnOS 共享目录"
-                        description="请在 fnOS「应用中心 → OpenSync → 应用设置」中授权本地共享目录"
+                        description="请在 fnOS「应用中心 → 115sync → 应用设置」中授权本地共享目录"
                       />
                     ) : (
                       <Space wrap spacing={6}>

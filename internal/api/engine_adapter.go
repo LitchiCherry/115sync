@@ -219,7 +219,7 @@ func (a *StoreEngineAdapter) ListEnabledTasks(ctx context.Context) ([]engine.Tas
 		spec, err := a.GetTaskSpec(ctx, t.ID)
 		if err != nil {
 			var overlap *store.RemotePathConflictError
-			if errors.As(err, &overlap) {
+			if errors.As(err, &overlap) || errors.Is(err, provider.ErrUnsupported) {
 				continue
 			}
 			return nil, fmt.Errorf("load enabled task %s: %w", t.ID, err)
@@ -247,6 +247,10 @@ func (a *StoreEngineAdapter) GetTaskSpec(ctx context.Context, taskID string) (en
 	if rerr != nil {
 		return engine.TaskSpec{}, fmt.Errorf("load remote %s for task %s: %w", t.RemoteID, taskID, rerr)
 	}
+	driver, err := provider.ParseDriverType(rem.Driver)
+	if err != nil {
+		return engine.TaskSpec{}, fmt.Errorf("%w: %v", provider.ErrUnsupported, err)
+	}
 	if t.Mode == string(engine.ModeMirrorUpload) {
 		issues, err := a.store.TaskRemotePathIssues(ctx, rem.Driver, t)
 		if err != nil {
@@ -258,10 +262,7 @@ func (a *StoreEngineAdapter) GetTaskSpec(ctx context.Context, taskID string) (en
 			}
 		}
 	}
-	var remoteDriver string
-	if driver, derr := provider.ParseDriverType(rem.Driver); derr == nil {
-		remoteDriver = string(driver)
-	}
+	remoteDriver := string(driver)
 	if rem.ID != "" {
 		cryptEnabled = rem.CryptEnabled
 		remoteRevision = rem.Revision
@@ -275,10 +276,7 @@ func (a *StoreEngineAdapter) GetTaskSpec(ctx context.Context, taskID string) (en
 		}
 	}
 	supportsDelta := !t.CompressionEnabled && remoteDeltaCapability(rem)
-	var preferredHash provider.HashAlgo
-	if driver, derr := provider.ParseDriverType(rem.Driver); derr == nil {
-		preferredHash = provider.DefaultCapabilities(driver).PreferredHash
-	}
+	preferredHash := provider.DefaultCapabilities(driver).PreferredHash
 	scanInterval, deltaInterval := effectiveTaskIntervals(t.ScanIntervalSec, t.DeltaIntervalSec, rem.PollingIntervalSec)
 	strictHashVerification := false
 	ignoreRules := t.IgnoreRules

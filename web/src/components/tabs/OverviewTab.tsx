@@ -39,7 +39,7 @@ import {
   type TaskTransferProgress,
   type TransferLogItem,
 } from '../../lib/api';
-import { TaskScanActivity, useTaskScanProgress } from '../TaskScanActivity';
+import { isScanActive, TaskScanActivity, useTaskScanProgress } from '../TaskScanActivity';
 import { isTrimAclPermissionError } from '../../lib/aclDiagnosis';
 import { describeRemoteError } from '../../lib/remoteError';
 import {
@@ -949,7 +949,7 @@ export default function OverviewTab({
               renderItem={(task) => {
                 const modeLabel = SYNOLOGY_MODE_LABELS[task.mode]?.short ?? task.mode;
                 const isRun = ['running', 'scanning', 'diffing'].includes(task.status);
-                const scan = task.status === 'scanning' ? scanProgress.data?.scan_progress?.[task.id] : undefined;
+                const scan = isScanActive(task.status) ? scanProgress.data?.scan_progress?.[task.id] : undefined;
                 const isErr =
                   task.status === 'circuit_open' ||
                   task.status === 'error' ||
@@ -1233,6 +1233,7 @@ export default function OverviewTab({
             className="cs-health-list"
             dataSource={healthRows}
             renderItem={({ task, report, meta }) => {
+              const scan = isScanActive(task.status) ? scanProgress.data?.scan_progress?.[task.id] : undefined;
               const hasFailures = report.consecutive_failures > 0;
               const hasPending = typeof report.pending_count === 'number' && report.pending_count > 0;
               return (
@@ -1257,6 +1258,7 @@ export default function OverviewTab({
                           </Tag>
                         )}
                       </div>
+                      {scan && <TaskScanActivity scan={scan} sampledAt={scanProgress.dataUpdatedAt} />}
                       <div className="cs-health-metrics">
                         <span className="cs-health-metric cs-health-metric-time">
                           <span className="cs-health-metric-label">上次成功</span>

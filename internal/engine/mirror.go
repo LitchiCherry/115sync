@@ -278,6 +278,7 @@ func verifyMirrorFiles(ctx context.Context, root *os.Root, backend provider.Back
 		sum := rem.Hash
 		if transformed || sum == "" || !isSupportedHashAlgo(algo) {
 			algo = provider.HashSHA256
+			reportComparison(ctx, "读取云端文件指纹", rel, 0)
 			fingerprint, size, err := readMirrorRemoteFingerprint(ctx, backend, rem, taskLimit, globalLimit)
 			if err != nil {
 				return nil, err
@@ -286,9 +287,11 @@ func verifyMirrorFiles(ctx context.Context, root *os.Root, backend provider.Back
 			rem.LogicalSHA256 = sum
 			remote[rel] = rem
 			if size != loc.Size {
+				reportComparison(ctx, "核验镜像文件", rel, 1)
 				continue
 			}
 		}
+		reportComparison(ctx, "核验本地文件", rel, 0)
 		localPath := filepath.FromSlash(loc.ActualPath())
 		localSum, stable, err := computeVerifiedFileHash(ctx, root, localPath, algo, loc.Size, loc.ModTimeNs)
 		if err != nil {
@@ -304,6 +307,7 @@ func verifyMirrorFiles(ctx context.Context, root *os.Root, backend provider.Back
 		verified[rel] = strings.EqualFold(localSum, sum)
 		loc.HashAlgo, loc.Hash = string(algo), localSum
 		local[rel] = loc
+		reportComparison(ctx, "核验镜像文件", rel, 1)
 	}
 	return verified, nil
 }
@@ -348,6 +352,7 @@ func fingerprintMirrorPlan(ctx context.Context, backend provider.Backend, action
 			etag == "" && entry.Hash != "" && isSupportedHashAlgo(provider.HashAlgo(entry.HashAlgo)) {
 			continue
 		}
+		reportComparison(ctx, "复核计划中的云端文件", action.RelPath, 0)
 		sum, _, err := readMirrorRemoteFingerprint(ctx, backend, entry, taskLimit, globalLimit)
 		if err != nil {
 			return err

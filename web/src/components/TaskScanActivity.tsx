@@ -4,11 +4,15 @@ import { api, type ScanSideProgress, type SyncTaskItem, type TaskScanProgress } 
 
 const { Text } = Typography;
 
+export function isScanActive(status: string) {
+  return status === 'scanning' || status === 'diffing';
+}
+
 export function useTaskScanProgress(tasks: SyncTaskItem[]) {
   return useQuery({
     queryKey: ['active-scan-progress'],
     queryFn: api.getActiveTransfers,
-    enabled: tasks.some((task) => task.status === 'scanning'),
+    enabled: tasks.some((task) => isScanActive(task.status)),
     refetchInterval: 1000,
   });
 }
@@ -39,7 +43,15 @@ export function TaskScanActivity({ scan, sampledAt }: { scan: TaskScanProgress; 
   const elapsed = Math.max(0, Math.floor((sampledAt - Date.parse(scan.started_at)) / 1000));
   return (
     <div style={{ display: 'grid', gap: 4, minWidth: 0, width: '100%' }}>
-      <Text size="small" type="tertiary">已扫描 {elapsed} 秒</Text>
+      <Text size="small" type="tertiary">
+        {scan.comparison_step ? `${scan.comparison_step} · 已核验 ${scan.verified_files ?? 0} 个文件` : '扫描目录'}
+        {' · '}已用时 {elapsed} 秒
+      </Text>
+      {scan.checking_path && (
+        <Text size="small" className="cs-mono" ellipsis={{ showTooltip: true }} style={{ display: 'block' }}>
+          {scan.checking_path}
+        </Text>
+      )}
       <ScanSide label="本地" side={scan.local} />
       <ScanSide label="云端" side={scan.remote} />
     </div>

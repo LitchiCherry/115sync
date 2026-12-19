@@ -87,7 +87,7 @@ import {
 } from '../SemiFeedback';
 import TrimAclHint from '../TrimAclHint';
 import LocalScanTag from '../LocalScanTag';
-import { TaskScanActivity, useTaskScanProgress } from '../TaskScanActivity';
+import { isScanActive, TaskScanActivity, useTaskScanProgress } from '../TaskScanActivity';
 import TaskPlanModal from '../modals/TaskPlanModal';
 import AuditHistoryModal from '../modals/AuditHistoryModal';
 import TaskTransferSafetyModal from '../modals/TaskTransferSafetyModal';
@@ -309,7 +309,7 @@ export default function TaskListTab({
     const isRunning = ['running', 'scanning', 'diffing'].includes(task.status);
     if (!isRunning) return null;
     const scan = scanProgress.data?.scan_progress?.[task.id];
-    if (task.status === 'scanning' && scan) {
+    if (isScanActive(task.status) && scan) {
       return <TaskScanActivity scan={scan} sampledAt={scanProgress.dataUpdatedAt} />;
     }
     const transfer = activeTransferByTask.get(task.id);

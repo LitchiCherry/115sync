@@ -1,10 +1,10 @@
-# OpenSync
+# 115sync
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/fnOS-x86%20%7C%20arm64-green.svg)](#安装)
 [![Go](https://img.shields.io/badge/Go-1.26+-00ADD8.svg)](go.mod)
 
-**OpenSync 是运行在 fnOS（飞牛 NAS）上的原生云盘同步应用。** 不需要 Docker，安装后即可把 NAS 共享目录与夸克、天翼云盘、移动云盘、联通云盘、115 网盘、阿里云盘、百度网盘、城通网盘、光鸭云盘、华为云空间、OneDrive、Google Drive、Box、Azure Blob、Seafile、WebDAV、S3 等云盘连接起来，支持双向同步、仅上传备份和仅下载恢复。
+**115sync 是运行在飞牛 NAS 上的 115 网盘同步应用。** 支持 Cookie 和开放平台认证、双向同步、镜像备份与恢复。
 
 ![OpenSync 主界面](docs/screenshots/dashboard.png)
 
@@ -48,48 +48,25 @@
 **系统要求**：fnOS ≥ `1.2.0401`，Intel/AMD（x86）或 ARM64 机型。
 
 1. 打开 [GitHub Releases](https://github.com/chenbin3625/OpenSync-fnOS/releases)，按 NAS 架构下载安装包：
-   - Intel / AMD：`opensync-<版本>-x86.fpk`
-   - ARM64：`opensync-<版本>-arm.fpk`
+   - Intel / AMD：`115sync-<版本>-x86.fpk`
+   - ARM64：`115sync-<版本>-arm.fpk`
 2. 使用 **fnOS 管理员账号** 登录，进入 **应用中心 → 手动安装**，上传 `.fpk` 并完成安装。
-3. 安装完成后，管理员桌面会出现 **OpenSync** 图标。点击图标即可打开管理界面。
+3. 安装完成后，管理员桌面会出现 **115sync** 图标。点击图标即可打开管理界面。
 
 > 应用仅对 fnOS 管理员显示，普通用户不会看到入口。
 
 ## 快速上手
 
-### 1. 添加一个云端连接
+### 1. 添加 115 网盘连接
 
-点击左侧 **添加**，选择云盘类型，按向导完成授权：
-
-- **OneDrive / Google Drive**：浏览器 OAuth 授权，支持国际版、世纪互联与共享云端硬盘。
-- **夸克 / UC 网盘**：扫码登录或粘贴浏览器 Cookie，凭证过期后可在应用内重新认证。
-- **123 云盘**：开放平台 `client_id` / `client_secret`，或个人账号方式。
-- **天翼云盘**：个人云 / 家庭云账号密码或 `refresh_token`，支持短信二次验证与秒传。
-- **移动云盘**：中国移动云盘扫码登录或填写 `Authorization`，支持令牌自动续期、SHA-256 秒传与分片续传。
-- **联通云盘（沃盘）** 支持个人空间、家庭空间和分片上传，使用网页 `refresh_token` 自动续期。
-- **115 网盘**：个人 Cookie（CK）、115 开放平台 App 扫码或手动填写 Token。
-- **阿里云盘 / 百度网盘**：使用开放平台应用完成网页授权（默认 `oob` 授权码回填），也支持手动 `refresh_token`；阿里云盘支持资源库 / 备份盘 / 默认盘，百度网盘支持官方或 `crack` 下载模式。
-- **城通网盘**使用「开放接口登录密钥管理」生成的 Session，可选公共空间或私有空间。
-- **Dropbox**：Dropbox 网页授权（BYOC App + 回调 URL），也支持导入 rclone Token。
-- **MEGA / pCloud**：账号密码、2FA 或 OAuth Token。
-- **iCloud Drive**：Apple ID + 主密码网页授权（支持设备推送 / 短信 2FA），也可导入 rclone 生成的 `trust_token`；约 30 天需要重新授权。
-- **Box**：推荐 Box App JWT 服务账号；也支持导入 rclone / BYOC OAuth Token。JWT 由 OpenSync 自动签发，避免 60 天 Refresh Token 失效。
-- **Azure Blob**：支持 Account Key、SAS URL、Connection String、Entra 服务主体和 Managed Identity；目录改名使用服务端 Copy + Delete。
-- **Seafile**：账号密码 + 2FA 换取 Auth Token，支持普通与加密资料库；加密库的 Range 下载会退化为整文件下载。[Box / Azure / Seafile 接入指南](docs/BOX_AZURE_SEAFILE_GUIDE.md)
-- **华为云空间**使用已启用云盘服务的华为应用完成网页 OAuth，也支持导入 rclone Token JSON。[华为云空间接入指南](docs/HUAWEI_DRIVE_GUIDE.md)
-- **光鸭云盘**：光鸭 App 扫码登录（推荐），也可导入 Access Token / Refresh Token；大文件走 OSS 分片上传。
-- **WebDAV / SFTP / SMB / S3 / Azure Blob**：填写地址、账号与密钥即可。
-
-如果只想先添加网盘连接，可勾选 **「仅保存网盘连接，暂不创建同步任务」**；之后在连接页点击 **新建任务** 再选择本地目录和同步策略。
-
-保存后建议点击 **测试连接**，确认网络、账号与配额正常。所有密码、Token、Cookie 与私钥都会使用本机主密钥加密保存。
+打开应用，选择 115 Cookie 或开放平台认证，完成连接验证后选取网盘目录。
 
 ### 2. 授权 NAS 本地目录
 
 OpenSync 只能访问你在 fnOS 中明确授权的共享目录。
 
 - 新建或编辑任务时，点击 **授权新目录**，通过系统目录选择器勾选共享文件夹。
-- 如果当前环境无法唤起系统选择器，可前往 **应用中心 → OpenSync → 应用设置** 勾选可访问目录，再回到应用刷新。
+- 如果当前环境无法唤起系统选择器，可前往 **应用中心 → 115sync → 应用设置** 勾选可访问目录，再回到应用刷新。
 
 > **权限与沙箱说明**：为避免 fnOS btrfs TrimACL 卷上因 `chmod` 触发 `<exclude inheritance permissions>` 导致子目录权限继承中断，OpenSync 采用与 fnOS 官方应用（`trim.sync_server`、`trim.photos` 等）一致的 `run-as: root` 运行方式；所有本地文件访问均在应用层经由 `TRIM_DATA_ACCESSIBLE_PATHS` 与 Go `os.OpenRoot` 严格限制在已授权目录内，禁止越权访问未授权路径。
 
@@ -173,40 +150,9 @@ OpenSync 只能访问你在 fnOS 中明确授权的共享目录。
 
 全局设置中可配置 HTTP / HTTPS / SOCKS5 代理，并允许单个云盘强制直连或使用独立代理。适合国内直连夸克、UC、123 云盘，同时通过代理访问 OneDrive、Google Drive 的场景。
 
-## 支持的云盘与协议
+## 网盘支持
 
-| 类型 | 认证方式 | 双向同步 | 客户端加密 | 说明 |
-| --- | --- | :---: | :---: | --- |
-| OneDrive | OAuth / Device Code | 支持 | 支持 | 国际版、世纪互联、SharePoint |
-| Google Drive | OAuth / PKCE / `rclone authorize` | 支持 | 支持 | 支持共享云端硬盘 |
-| Dropbox | OAuth Token / BYOC | 支持 | 支持 | 官方 API，DropboxHash 内容校验 |
-| MEGA | 账号密码 / 2FA | 支持 | 支持 | 非官方 `go-mega` 接口，允许重复文件名 |
-| pCloud | OAuth Token / 账号密码 | 支持 | 支持 | 美国 / 欧洲区域，按区域选择哈希 |
-| iCloud Drive | Apple ID + 2FA + `trust_token` | 支持 | 支持 | 仅 Drive；trust token 约 30 天需重新授权 |
-| 夸克网盘 | 扫码登录 / Cookie | 支持 | 支持 | 纯 Go 实现，支持分片续传 |
-| UC 网盘 | Cookie | 支持 | 支持 | 与夸克共用驱动 |
-| 123 云盘 | 开放平台 / 个人账号 | 支持 | 支持 | 支持秒传与分片续传 |
-| 天翼云盘 | 账号密码 / Refresh Token | 支持 | 支持 | 个人云 / 家庭云，支持秒传 |
-| 移动云盘 | App 扫码 / Authorization | 支持 | 支持 | 新个人云，支持秒传与分片续传 |
-| 联通云盘（沃盘） | Refresh Token / Access Token | 支持 | 支持 | 个人空间 / 家庭空间，支持分片上传 |
-| 115 网盘 | 个人 Cookie / App 扫码 / 开放平台 Token | 支持 | 支持 | 分片上传、STS 自动续期 |
-| 阿里云盘 | 开放平台 OAuth / Token | 支持 | 支持 | 资源库 / 备份盘 / 默认盘 |
-| 百度网盘 | 开放平台 OAuth / Token | 支持 | 支持 | 分片续传；不支持 0 字节文件 |
-| 城通网盘 | 开放接口 Session | 支持 | 支持 | 公共 / 私有空间，支持 MD5 秒传与流式 multipart 上传 |
-| 华为云空间 | 华为账号 OAuth Token | 支持 | 支持 | 华为 Drive REST API，支持增量扫描和分片续传 |
-| WPS 云盘 | 浏览器 Cookie | 支持 | 支持 | 个人 / 企业空间，隐藏文件名自动映射 |
-| 迅雷云盘 | Refresh Token / Access Token | 支持 | 支持 | 云盘直传；推荐使用 Refresh Token |
-| 光鸭云盘 | App 扫码 / Access Token / Refresh Token | 支持 | 支持 | OSS 分片上传；同名覆盖采用旧文件暂存与失败回滚 |
-| PikPak | Refresh Token / 账号密码 | 支持 | 支持 | OSS 分片上传与跨重启续传 |
-| WebDAV | 账号密码 / Bearer Token / 坚果云应用密码 | 支持 | 支持 | Nextcloud、OwnCloud、OpenList、坚果云分页预设 |
-| SFTP | 密码 / PEM 私钥 | 支持 | 支持 | 首次连接记录主机公钥 |
-| SMB | 账号密码 | 支持 | 支持 | 局域网 NAS / Windows 共享 |
-| S3 | Access Key / Secret Key | 支持 | 支持 | AWS、Cloudflare R2、MinIO、阿里云 OSS、腾讯云 COS、Backblaze B2、Ceph、SeaweedFS、Garage、RustFS、华为云 OBS、火山引擎 TOS 等 |
-| Box | JWT / OAuth Token | 支持 | 支持 | SHA1 校验、原生服务端移动；OAuth Refresh Token 60 天有效 |
-| Azure Blob | Account Key / SAS / Connection String / Entra / MSI | 支持 | 支持 | MD5、Range、分片；无原生 Move，使用 Copy + Delete |
-| Seafile | 账号 Token / 2FA | 支持 | 支持 | 普通与加密资料库；无内容 Hash、无 Delta、无断点续传 |
-
-详细的账号申请与参数填写说明见 [多云盘接入指南](docs/QUARK_AND_ONEDRIVE_GUIDE.md)。
+115sync 支持 115 网盘。旧版安装可直接升级，旧连接配置仍保存在数据库中，其他网盘任务不会被调度。
 
 ## 常见问题
 

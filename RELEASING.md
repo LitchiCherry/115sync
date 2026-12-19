@@ -37,8 +37,8 @@ scripts/release 0.26.0 --bump
 
 ## 产物
 
-- `opensync-<version>-x86.fpk`
-- `opensync-<version>-arm.fpk`
+- `115sync-<version>-x86.fpk`
+- `115sync-<version>-arm.fpk`
 - `SHA256SUMS`、`release-manifest.json`、`RELEASE_NOTES.md`
 
 ## 常用选项

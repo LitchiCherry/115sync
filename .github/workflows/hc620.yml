@@ -47,7 +47,7 @@ jobs:
           sha256sum *.fpk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: opensync-x86
+          name: 115sync-x86
           path: dist/*.fpk
       - env:
           GH_TOKEN: ${{ github.token }}

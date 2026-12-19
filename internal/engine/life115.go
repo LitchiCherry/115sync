@@ -132,6 +132,7 @@ func confirm115Deletes(ctx context.Context, b provider.Backend, actions []Action
 		if dir != "" {
 			raw = snap[dir].ActualPath()
 		}
+		reportComparison(ctx, "复核云端删除目录", raw, 0)
 		items, err := b.List(provider.WithFreshMetadata(ctx), raw)
 		if err != nil {
 			return fmt.Errorf("115 删除复核失败: %w", err)

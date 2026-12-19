@@ -22,7 +22,6 @@ import (
 	"github.com/chenbin3625/OpenSync-fnOS/internal/fnos"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/membudget"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/provider"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/ctfile"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/pan115"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/store"
 )
@@ -61,7 +60,7 @@ func main() {
 	flag.Parse()
 
 	if showVersion {
-		fmt.Printf("opensync %s (commit=%s built=%s)\n", config.Version, config.Commit, config.BuildTime)
+		fmt.Printf("115sync %s (commit=%s built=%s)\n", config.Version, config.Commit, config.BuildTime)
 		return
 	}
 
@@ -138,23 +137,10 @@ func main() {
 		slog.Info("transfer memory budget configured", "limit_bytes", limit, "configured_mb", settings.TransferMemoryMB)
 	}
 
-	// Register pure-Go cloud drive openers for direct & rclone-crypt usage.
-	provider.RegisterQuarkOpener(api.NewQuarkOpener())
-	provider.RegisterPan123Opener(api.NewPan123Opener())
-	provider.RegisterCloud189Opener(api.NewCloud189Opener())
-	provider.RegisterCloud139Opener(api.NewCloud139Opener())
-	provider.RegisterWopanOpener(api.NewWopanOpener())
+	// Register 115 for direct and encrypted connections.
 	provider.RegisterPan115Opener(api.NewPan115Opener())
-	provider.RegisterAliyunDriveOpener(api.NewAliyunDriveOpener())
-	provider.RegisterBaiduPanOpener(api.NewBaiduPanOpener())
-	provider.RegisterWPSOpener(api.NewWPSOpener())
-	provider.RegisterXunleiOpener(api.NewXunleiOpener())
-	provider.RegisterGuangYaPanOpener(api.NewGuangYaPanOpener())
-	provider.RegisterPikPakOpener(api.NewPikPakOpener())
-	provider.RegisterCtFileOpener(ctfile.Open)
-	provider.RegisterS3Opener(api.NewS3Opener())
 
-	// Initialize selective rclone + Quark provider factory backed by SQLite storage.
+	// Initialize the 115 provider factory backed by SQLite storage.
 	factory := provider.NewFactory(
 		provider.GlobalConfigStorage(),
 		func(gctx context.Context) string {

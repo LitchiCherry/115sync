@@ -188,7 +188,7 @@ if [ -n "${FNPACK_CMD}" ]; then
         echo "Error: ${FNPACK_CMD} did not produce a package in ${OUT_DIR}" >&2
         exit 1
     fi
-    FINAL_FPK="$(dirname "${OUT_DIR}")/opensync-${VERSION}-${ARCH}.fpk"
+    FINAL_FPK="$(dirname "${OUT_DIR}")/115sync-${VERSION}-${ARCH}.fpk"
     mv "${BUILT_FPK}" "${FINAL_FPK}"
     echo "==> Created package: ${FINAL_FPK}"
 else

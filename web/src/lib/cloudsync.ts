@@ -1,7 +1,7 @@
 import type { DriverKey, SyncModeKey } from './format';
 import type { RemoteItem, SyncTaskItem } from './api';
 
-export const DRIVER_ORDER: DriverKey[] = ['aliyundrive', 'quark', 'pan115', 'pikpak'];
+export const DRIVER_ORDER: DriverKey[] = ['pan115'];
 
 export const PROVIDER_CATEGORIES: Record<DriverKey, 'cloud' | 'protocol'> = {
   onedrive: 'cloud',

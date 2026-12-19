@@ -615,7 +615,7 @@ export default function App() {
                   const ok = await openFnOSAppSettings();
                   if (!ok) {
                     notify.warning(
-                      '未能唤起应用设置，请从桌面「应用中心 → OpenSync → 应用设置」手动打开',
+                      '未能唤起应用设置，请从桌面「应用中心 → 115sync → 应用设置」手动打开',
                     );
                   }
                 }}
@@ -1170,7 +1170,7 @@ export default function App() {
             <Card className="cs-service-error-card">
               <EmptyState
                 variant="failure"
-                title="无法连接 OpenSync 服务"
+                title="无法连接 115sync 服务"
                 description="服务可能正在重启，或当前网络无法访问管理接口。已有同步任务不会被删除。"
               >
                 <Button

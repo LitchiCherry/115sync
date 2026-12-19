@@ -294,7 +294,7 @@ export default function FolderPickerModal({
   const handleOpenFnOSAppSettings = async () => {
     const ok = await openFnOSAppSettings();
     if (!ok) {
-      notify.warning('未能唤起飞牛应用设置，请从桌面「应用中心 → OpenSync → 应用设置」手动授权目录');
+      notify.warning('未能唤起飞牛应用设置，请从桌面「应用中心 → 115sync → 应用设置」手动授权目录');
     }
   };
 
@@ -607,7 +607,7 @@ export default function FolderPickerModal({
                     variant="noAccess"
                     compact
                     title="暂无已授权的本地共享目录"
-                    description="请通过飞牛系统选择器授权共享目录，或前往「应用中心 → OpenSync → 应用设置」配置可访问文件夹"
+                    description="请通过飞牛系统选择器授权共享目录，或前往「应用中心 → 115sync → 应用设置」配置可访问文件夹"
                   >
                     {(sdkSupported || inIframe) && (
                       <Space spacing={8}>

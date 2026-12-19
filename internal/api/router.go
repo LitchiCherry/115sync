@@ -160,18 +160,10 @@ func (s *Server) Handler() http.Handler {
 	protected.HandleFunc("POST /api/v1/remotes/{id}/crypt-export", s.handleExportRemoteCrypt)
 	protected.HandleFunc("GET /api/v1/remotes/{id}/capabilities", s.handleRemoteCapabilities)
 	protected.HandleFunc("GET /api/v1/drivers/{driver}/capabilities", s.handleDriverCapabilities)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/aliyundrive/auth-url", s.handleAliyunDriveAuthURL)
-	protected.HandleFunc("POST /api/v1/remotes/oauth/aliyundrive/exchange", s.handleAliyunDriveExchange)
-	protected.HandleFunc("POST /api/v1/remotes/quark/verify", s.handleQuarkVerify)
-	protected.HandleFunc("POST /api/v1/remotes/quark/qr/start", s.handleQuarkQRStart)
-	protected.HandleFunc("GET /api/v1/remotes/quark/qr/{sid}", s.handleQuarkQRPoll)
-	protected.HandleFunc("DELETE /api/v1/remotes/quark/qr/{sid}", s.handleQuarkQRCancel)
 	protected.HandleFunc("POST /api/v1/remotes/pan115/verify", s.handlePan115Verify)
 	protected.HandleFunc("POST /api/v1/remotes/pan115/qr/start", s.handlePan115QRStart)
 	protected.HandleFunc("GET /api/v1/remotes/pan115/qr/{sid}", s.handlePan115QRPoll)
 	protected.HandleFunc("DELETE /api/v1/remotes/pan115/qr/{sid}", s.handlePan115QRCancel)
-	protected.HandleFunc("POST /api/v1/remotes/aliyundrive/verify", s.handleAliyunDriveVerify)
-	protected.HandleFunc("POST /api/v1/remotes/pikpak/verify", s.handlePikPakVerify)
 
 	// Tasks CRUD & runtime controls
 	protected.HandleFunc("GET /api/v1/tasks", s.handleListTasks)
@@ -234,19 +226,19 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeData(w, http.StatusOK, map[string]any{
-		"version":     config.Version,
-		"github_repo": config.GitHubRepo,
-		"commit":      config.Commit,
-		"build_time":  config.BuildTime,
-		"go_version":  runtime.Version(),
-		"os":          runtime.GOOS,
-		"arch":        runtime.GOARCH,
-		"dev_mode":    s.devMode,
-		"uptime_sec":  int64(time.Since(s.startedAt).Seconds()),
-		"ws_clients":  s.wsHub.ClientCount(),
-		"gateway":     ExtractGatewayIdentity(r),
-		"fnos":        s.fnosMgr.Snapshot(),
-		"db":          dbStats,
+		"version":           config.Version,
+		"github_repo":       config.GitHubRepo,
+		"commit":            config.Commit,
+		"build_time":        config.BuildTime,
+		"go_version":        runtime.Version(),
+		"os":                runtime.GOOS,
+		"arch":              runtime.GOARCH,
+		"dev_mode":          s.devMode,
+		"uptime_sec":        int64(time.Since(s.startedAt).Seconds()),
+		"ws_clients":        s.wsHub.ClientCount(),
+		"gateway":           ExtractGatewayIdentity(r),
+		"fnos":              s.fnosMgr.Snapshot(),
+		"db":                dbStats,
 		"supported_drivers": []string{"aliyundrive", "quark", "pan115", "pikpak"},
 	})
 }
@@ -801,7 +793,9 @@ func (s *Server) handleListRemotes(w http.ResponseWriter, r *http.Request) {
 	}
 	views := make([]remoteResponse, 0, len(remotes))
 	for _, rm := range remotes {
-		views = append(views, newRemoteResponse(rm))
+		if provider.DriverType(rm.Driver).Valid() {
+			views = append(views, newRemoteResponse(rm))
+		}
 	}
 	writeData(w, http.StatusOK, views)
 }
@@ -1148,6 +1142,16 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "TASKS_LIST_FAILED", err.Error())
 		return
 	}
+	remotes, err := s.store.ListRemotes(r.Context(), s.cipher)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "TASKS_LIST_FAILED", err.Error())
+		return
+	}
+	supported := make(map[string]bool, len(remotes))
+	for _, remote := range remotes {
+		supported[remote.ID] = provider.DriverType(remote.Driver).Valid()
+	}
+	tasks = slices.DeleteFunc(tasks, func(task store.SyncTask) bool { return !supported[task.RemoteID] })
 	scans, err := s.store.LatestLocalScans(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "TASKS_LIST_FAILED", err.Error())
@@ -1335,6 +1339,11 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "INVALID_TASK", "关联网盘、源目录和远端路径均为必填项")
 		return
 	}
+	remote, err := s.store.GetRemote(r.Context(), s.cipher, req.RemoteID)
+	if err != nil || !provider.DriverType(remote.Driver).Valid() {
+		writeError(w, http.StatusBadRequest, "INVALID_REMOTE", "请选择有效的 115 网盘连接")
+		return
+	}
 	if !provider.ValidTaskRoot(req.RemotePath) {
 		writeError(w, http.StatusBadRequest, "INVALID_REMOTE_PATH", "远端路径包含不支持的路径分隔符或目录段")
 		return
@@ -1387,11 +1396,6 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		req.MinFileSizeBytes = req.MaxFileSizeBytes
 	}
 	if req.Concurrency <= 0 {
-		remote, err := s.store.GetRemote(r.Context(), s.cipher, req.RemoteID)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "TASK_CREATE_FAILED", err.Error())
-			return
-		}
 		req.Concurrency = provider.DefaultRemoteConcurrency(provider.DriverType(remote.Driver), remote.Config)
 	}
 	req.LocalPath = validLocal

@@ -4684,7 +4684,7 @@ export default function CreateConnectionWizard({
   const { isMobile } = useViewport();
 
   const [step, setStep] = useState(0);
-  const [driver, setDriver] = useState<DriverKey>('aliyundrive');
+  const [driver, setDriver] = useState<DriverKey>('pan115');
   const [driverSelected, setDriverSelected] = useState(false);
   const [connectionOnly, setConnectionOnly] = useState(false);
   const [authState, setAuthState] = useState<DriverAuthState>(() => createDefaultDriverAuthState());
@@ -4819,11 +4819,11 @@ export default function CreateConnectionWizard({
     setDraftRemote(null);
     setStepSubmitting(false);
 
-    const startDriver = initialDriver || 'onedrive';
+    const startDriver = initialDriver === 'pan115' ? initialDriver : 'pan115';
     setDriver(startDriver);
-    setDriverSelected(Boolean(initialDriver));
+    setDriverSelected(true);
     setConnectionOnly(false);
-    setStep(initialDriver ? 1 : 0);
+    setStep(1);
     setAuthState(createDefaultDriverAuthState());
     applyDriverDefaults(startDriver, true);
 
@@ -5204,7 +5204,7 @@ export default function CreateConnectionWizard({
     <>
       <SideSheet
         visible={visible}
-        title="OpenSync — 创建云端连接"
+        title="115sync — 创建云端连接"
         placement="right"
         width="min(1000px, 100vw)"
         className="cs-app-drawer"
@@ -5633,7 +5633,7 @@ export default function CreateConnectionWizard({
                     </Text>
 
                     <Text size="small" type="tertiary">
-                      加密格式与官方 rclone crypt 完全兼容，脱离 OpenSync 也能用 rclone 挂载或解密云端数据。
+                      加密格式与官方 rclone crypt 完全兼容，脱离 115sync 也能用 rclone 挂载或解密云端数据。
                       <Button
                         theme="borderless"
                         size="small"

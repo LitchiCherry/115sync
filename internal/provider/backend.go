@@ -49,7 +49,7 @@ const (
 
 // Valid reports whether d is a recognized driver type.
 func (d DriverType) Valid() bool {
-	return d == DriverAliyunDrive || d == DriverQuark || d == DriverPan115 || d == DriverPikPak
+	return d == DriverPan115
 }
 
 // ParseDriverType normalizes and validates a driver name.

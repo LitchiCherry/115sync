@@ -2533,7 +2533,7 @@ func (s *Scheduler) executeTaskRun(
 		}
 	}
 
-	endScanProgress()
+	reportComparison(runCtx, "计算同步差异", "", 0)
 	if err := setStatus(StatusDiffing); err != nil {
 		if !finishIfCanceled() {
 			finishRun(RunStatusFailed, StatusError, fmt.Sprintf("record diffing status: %v", err))
@@ -2587,11 +2587,14 @@ func (s *Scheduler) executeTaskRun(
 		diffOpts.MirrorPending = spec.MirrorPending || spec.RestorePending || checkingCircuit
 		executor.refreshBandwidth(runCtx)
 		taskDown := NewBandwidthLimiter(spec.BandwidthDownKBps)
+		reportComparison(runCtx, "核验镜像文件", "", 0)
 		diffOpts.MirrorVerifiedFiles, err = verifyMirrorFiles(runCtx, localRoot, backend, localSnap, remoteSnap, diffOpts,
 			taskDown, executor.globalDownLimiter)
 		if err == nil {
+			reportComparison(runCtx, "计算镜像差异", "", 0)
 			diffRes = ComputeDiff(baseline, localSnap, remoteSnap, diffOpts)
 			if diffRes.CircuitOpen || approved != nil {
+				reportComparison(runCtx, "复核镜像计划", "", 0)
 				err = fingerprintMirrorPlan(runCtx, backend, diffRes.Actions, remoteSnap, taskDown, executor.globalDownLimiter)
 			}
 		}
@@ -2746,6 +2749,7 @@ func (s *Scheduler) executeTaskRun(
 	}
 
 	if cookie115 != nil {
+		reportComparison(runCtx, "复核云端删除状态", "", 0)
 		if err := confirm115Deletes(runCtx, backend, diffRes.Actions, remoteSnap, spec.NormalizeNFC); err != nil {
 			if finishIfCanceled() {
 				return

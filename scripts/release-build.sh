@@ -29,7 +29,7 @@ make build-linux-amd64 build-linux-arm64 \
 ./scripts/stage-fpk.sh arm dist/bin/linux-arm64/opensync "$version" dist/fpk-arm
 
 mkdir -p "$outdir"
-cp "dist/opensync-$version-x86.fpk" "$outdir/"
-cp "dist/opensync-$version-arm.fpk" "$outdir/"
+cp "dist/115sync-$version-x86.fpk" "$outdir/"
+cp "dist/115sync-$version-arm.fpk" "$outdir/"
 
 echo "[release] built $(find "$outdir" -maxdepth 1 -type f | wc -l) files for $version"

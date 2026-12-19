@@ -1250,6 +1250,9 @@ export interface ScanSideProgress {
 }
 
 export interface TaskScanProgress {
+  comparison_step?: string;
+  checking_path?: string;
+  verified_files?: number;
   started_at: string;
   local: ScanSideProgress;
   remote: ScanSideProgress;

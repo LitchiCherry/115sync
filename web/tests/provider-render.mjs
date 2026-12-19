@@ -10,10 +10,17 @@ await writeFile('picker.html',`<!doctype html><meta name="viewport" content="wid
     import {createRoot} from 'react-dom/client';
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     const client=new QueryClient();
+    import {TaskScanActivity,useTaskScanProgress} from '/src/components/TaskScanActivity.tsx';
     import Picker from '/src/components/wizard/ProviderPickerWall.tsx';
     import '/src/styles.css';
     const root=createRoot(document.querySelector('#picker'));
     function draw(selectedDriver){root.render(React.createElement(QueryClientProvider,{client},React.createElement(Picker,{selectedDriver,onSelectDriver:draw})))}
+    function Comparison() {
+      const query=useTaskScanProgress([{id:'mirror',status:'diffing'}]);
+      const scan=query.data?.scan_progress?.mirror;
+      return scan ? React.createElement(TaskScanActivity,{scan,sampledAt:query.dataUpdatedAt}) : null;
+    }
+    window.renderComparison=()=>root.render(React.createElement(QueryClientProvider,{client},React.createElement(Comparison)));
     draw(null)
   </script>`,{flag:"wx"});
 await server.listen();
@@ -23,6 +30,15 @@ try {
     const page=await browser.newPage({viewport:{width,height:844}});
     const errors=[];
     page.on('pageerror', error=>errors.push(error.message));
+    let checked = 12;
+    await page.route('**/api/v1/transfers/active', route => route.fulfill({json:{data:{
+      scan_progress:{mirror:{
+        started_at:'2026-12-19T08:30:00Z', comparison_step:'核验本地文件',
+        checking_path:checked === 12 ? '影视/样片.mkv' : '影视/下一部.mkv', verified_files:checked,
+        local:{directory:'影视',file:'影视/样片.mkv',dirs:3,files:20,listing:false},
+        remote:{directory:'影视',file:'影视/样片.mkv',dirs:2,files:18,listing:false},
+      }},
+    }}}));
     await page.goto('http://127.0.0.1:5176/picker.html');
     await page.locator('.os-provider').filter({hasText:'115'}).first().click({timeout:20000});
     await page.locator('[role=note]').waitFor();
@@ -32,6 +48,14 @@ try {
       await page.screenshot({path:'/tmp/provider-'+width+'-'+theme+'.png',fullPage:true});
       console.log('115 picker rendered',width,theme);
     }
+    assert.equal(await page.locator('.os-provider').count(), 1);
+    await page.evaluate(()=>window.renderComparison());
+    await page.getByText(/已核验 12 个文件/).waitFor();
+    await page.getByText('影视/样片.mkv', {exact:true}).waitFor();
+    checked = 13;
+    await page.getByText(/已核验 13 个文件/).waitFor();
+    await page.getByText('影视/下一部.mkv', {exact:true}).waitFor();
+    await page.screenshot({path:'/tmp/provider-comparison-'+width+'.png',fullPage:true});
     assert.deepEqual(errors,[]);
     await page.close();
   }
