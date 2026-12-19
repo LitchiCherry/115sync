@@ -549,8 +549,9 @@ export default function FolderPickerModal({
         >
           <div
             style={{
+              height: inline ? 240 : undefined,
               maxHeight: inline ? 240 : 'min(52vh, 520px)',
-              minHeight: inline ? 140 : 168,
+              minHeight: inline ? 240 : 168,
               overflowY: 'auto',
             }}
           >
