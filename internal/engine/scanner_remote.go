@@ -82,6 +82,7 @@ func scanRemoteRetry(ctx context.Context, backend provider.Backend, fn func() er
 					return lastErr
 				}
 			}
+			provider.ReportListingWait(ctx, fmt.Sprintf("上次读取失败，等待第 %d 次尝试：%v", attempt+1, lastErr), time.Now().Add(delay))
 			timer := time.NewTimer(delay)
 			select {
 			case <-ctx.Done():
@@ -941,6 +942,7 @@ func listRemoteDir(ctx context.Context, backend provider.Backend, dir string) ([
 	listCtx := remoteListingContext(ctx, dir)
 	err := scanRemoteRetry(listCtx, backend, func() error {
 		var err error
+		provider.ReportListingWait(listCtx, "正在请求云端目录", time.Time{})
 		entries, err = backend.List(listCtx, dir)
 		return err
 	})

@@ -122,10 +122,37 @@ func (c *Client) verifyCookie(ctx context.Context) (*VerifyResult, error) {
 	}, nil
 }
 
+// requestLock serializes related 115 requests while allowing queued scans to stop.
+type requestLock struct {
+	once sync.Once
+	slot chan struct{}
+}
+
+func (l *requestLock) lock(ctx context.Context, reason string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	l.once.Do(func() { l.slot = make(chan struct{}, 1) })
+	select {
+	case l.slot <- struct{}{}:
+		return nil
+	default:
+	}
+	provider.ReportListingWait(ctx, reason, time.Time{})
+	select {
+	case l.slot <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (l *requestLock) unlock() { <-l.slot }
+
 type cookieAccountGate struct {
 	loaded       bool
 	life         lifeWindow
-	mu           sync.Mutex
+	mu           requestLock
 	next         time.Time
 	blockedUntil time.Time
 }
@@ -140,8 +167,10 @@ func (c *Client) accountGate() *cookieAccountGate {
 }
 
 func (c *Client) cookieFilesPage(ctx context.Context, cid string, limit, offset int64) (*filesListResp, error) {
-	c.cookieListMu.Lock()
-	defer c.cookieListMu.Unlock()
+	if err := c.cookieListMu.lock(ctx, "等待当前目录读取结束"); err != nil {
+		return nil, err
+	}
+	defer c.cookieListMu.unlock()
 	return c.cookiePageLocked(ctx, cid, limit, offset)
 }
 
@@ -160,8 +189,10 @@ func (c *Client) scanRequestData(ctx context.Context, endpoint string, query url
 // initialization. Payload streams and OSS transfers never hold this lock.
 func (c *Client) withAccount(ctx context.Context, do func() error) (result error) {
 	gate := c.accountGate()
-	gate.mu.Lock()
-	defer gate.mu.Unlock()
+	if err := gate.mu.lock(ctx, "等待同一 115 账号的上一条请求结束"); err != nil {
+		return err
+	}
+	defer gate.mu.unlock()
 	uid := c.accountID()
 	if err := gate.check(ctx, uid); err != nil {
 		return err
@@ -177,6 +208,7 @@ func (c *Client) withAccount(ctx context.Context, do func() error) (result error
 		}
 	}()
 	if wait := time.Until(gate.next); wait > 0 {
+		provider.ReportListingWait(ctx, "等待 115 账号请求间隔", gate.next)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -468,13 +500,14 @@ func (c *Client) cookieRequest(ctx context.Context, method, endpoint string, que
 	if body != nil {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
+	budget := reportHTTPWait(req.Context(), c.httpClient.Timeout)
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		var urlErr *url.Error
 		if errors.As(err, &urlErr) {
 			err = urlErr.Err
 		}
-		return nil, nil, fmt.Errorf("pan115 Cookie API: %w", err)
+		return nil, nil, fmt.Errorf("115 接口请求失败：%w", describeHTTPTimeout(err, budget))
 	}
 	defer resp.Body.Close()
 	switch resp.StatusCode {
@@ -489,5 +522,25 @@ func (c *Client) cookieRequest(ctx context.Context, method, endpoint string, que
 		return nil, nil, &apiError{HTTPStatus: resp.StatusCode, RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After")), Message: "115 Cookie API 请求失败"}
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-	return raw, resp.Header, err
+	return raw, resp.Header, describeHTTPTimeout(err, budget)
+}
+
+func reportHTTPWait(ctx context.Context, timeout time.Duration) time.Duration {
+	budget := timeout
+	if limit, ok := ctx.Deadline(); ok && (budget <= 0 || time.Until(limit) < budget) {
+		budget = time.Until(limit)
+	}
+	var deadline time.Time
+	if budget > 0 {
+		deadline = time.Now().Add(budget)
+	}
+	provider.ReportListingWait(ctx, "等待 115 接口响应", deadline)
+	return budget
+}
+
+func describeHTTPTimeout(err error, budget time.Duration) error {
+	if errors.Is(err, context.DeadlineExceeded) && budget > 0 {
+		return fmt.Errorf("115 接口在 %s 内未返回完整响应：%w", budget.Round(time.Millisecond), err)
+	}
+	return err
 }

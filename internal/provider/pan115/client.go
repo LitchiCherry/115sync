@@ -62,7 +62,7 @@ type Client struct {
 	cache   *dirCache
 	mkdirMu sync.Mutex
 
-	cookieListMu sync.Mutex
+	cookieListMu requestLock
 }
 
 // NewClient constructs a 115 client from provider.Pan115Options.
@@ -800,8 +800,10 @@ func (c *Client) listDirRaw(ctx context.Context, parentFID string) ([]Entry, err
 	if c.cookie == "" {
 		return c.listDirPages(ctx, parentFID)
 	}
-	c.cookieListMu.Lock()
-	defer c.cookieListMu.Unlock()
+	if err := c.cookieListMu.lock(ctx, "等待当前目录读取结束"); err != nil {
+		return nil, err
+	}
+	defer c.cookieListMu.unlock()
 	return c.listDirPages(ctx, parentFID)
 }
 
@@ -1226,6 +1228,7 @@ func (c *Client) doAPIRequest(
 			return err
 		}
 
+		provider.ReportListingWait(ctx, "等待 115 开放平台请求限速", time.Time{})
 		if err := c.waitPacer(ctx); err != nil {
 			return err
 		}
@@ -1244,14 +1247,15 @@ func (c *Client) doAPIRequest(
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		}
 
+		budget := reportHTTPWait(ctx, c.httpClient.Timeout)
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
-			return err
+			return describeHTTPTimeout(err, budget)
 		}
 		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 		_ = resp.Body.Close()
 		if readErr != nil {
-			return readErr
+			return describeHTTPTimeout(readErr, budget)
 		}
 
 		retryAfter := parseRetryAfter(resp.Header.Get("Retry-After"))

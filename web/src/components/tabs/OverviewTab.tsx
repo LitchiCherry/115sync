@@ -39,7 +39,7 @@ import {
   type TaskTransferProgress,
   type TransferLogItem,
 } from '../../lib/api';
-import { isScanActive, TaskScanActivity, useTaskScanProgress } from '../TaskScanActivity';
+import { isScanActive, TaskScanActivity, TaskSyncError, useTaskScanProgress } from '../TaskScanActivity';
 import { isTrimAclPermissionError } from '../../lib/aclDiagnosis';
 import { describeRemoteError } from '../../lib/remoteError';
 import {
@@ -1022,6 +1022,7 @@ export default function OverviewTab({
                           );
                         })}
                         {scan && <TaskScanActivity scan={scan} sampledAt={scanProgress.dataUpdatedAt} />}
+                        <TaskSyncError task={task} />
                         <Space spacing={6} style={{ marginTop: 3 }} wrap>
                           <StatusTag
                             label={getStatusTagMeta(task.status).label}

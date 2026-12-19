@@ -9,14 +9,15 @@ import (
 )
 
 type ScanSideProgress struct {
-	Directory string `json:"directory"`
-	File      string `json:"file"`
-	Dirs      int    `json:"dirs"`
-	Files     int    `json:"files"`
-	Page      int64  `json:"page,omitempty"`
-	Phase     string `json:"phase,omitempty"`
-	LastName  string `json:"last_name,omitempty"`
-	Listing   bool   `json:"listing"`
+	Directory string                `json:"directory"`
+	File      string                `json:"file"`
+	Dirs      int                   `json:"dirs"`
+	Files     int                   `json:"files"`
+	Page      int64                 `json:"page,omitempty"`
+	Phase     string                `json:"phase,omitempty"`
+	LastName  string                `json:"last_name,omitempty"`
+	Wait      *provider.ListingWait `json:"wait,omitempty"`
+	Listing   bool                  `json:"listing"`
 }
 
 type TaskScanProgress struct {
@@ -82,6 +83,7 @@ func reportRemoteListing(ctx context.Context, dir string, entries []provider.Rem
 	defer progress.mu.Unlock()
 	progress.Remote.Directory = dir
 	progress.Remote.Listing = listing
+	progress.Remote.Wait = nil
 	progress.Remote.Page = 0
 	progress.Remote.Phase = ""
 	progress.Remote.LastName = ""
@@ -108,6 +110,10 @@ func remoteListingContext(ctx context.Context, dir string) context.Context {
 		defer progress.mu.Unlock()
 		progress.Remote.Directory = dir
 		progress.Remote.Listing = true
+		progress.Remote.Wait = update.Wait
+		if update.Wait != nil {
+			return
+		}
 		progress.Remote.Page = update.Page
 		progress.Remote.Phase = update.Phase
 		progress.Remote.LastName = update.LastName
@@ -122,6 +128,10 @@ func reportComparison(ctx context.Context, step, path string, verified int) {
 	}
 	progress.mu.Lock()
 	defer progress.mu.Unlock()
+	if progress.Step == "" {
+		progress.Remote.Wait = nil
+		progress.Remote.Listing = false
+	}
 	progress.Step = step
 	progress.Checking = path
 	progress.Verified += verified

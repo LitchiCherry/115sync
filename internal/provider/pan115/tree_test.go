@@ -1,6 +1,7 @@
 package pan115
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -173,5 +174,46 @@ func TestCookieTreeDuplicateDirectoryCanBeQuarantined(t *testing.T) {
 	other, err := c.List(ctx, "A/other")
 	if err != nil || len(other) != 0 {
 		t.Fatalf("unaffected subtree: %v %v", other, err)
+	}
+}
+
+func TestPan115ListingQueueReportsWaitAndCancels(t *testing.T) {
+	c := newCookieTestClient(t, "")
+	c.cookie = "UID=9121_A; CID=x; SEID=y"
+	gate := c.accountGate()
+	if err := gate.mu.lock(t.Context(), ""); err != nil {
+		t.Fatal(err)
+	}
+	defer gate.mu.unlock()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	waiting := make(chan *provider.ListingWait, 1)
+	ctx = provider.WithListingProgress(ctx, func(update provider.ListingProgress) {
+		if update.Wait != nil {
+			waiting <- update.Wait
+		}
+	})
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.List(ctx, "A")
+		done <- err
+	}()
+	select {
+	case wait := <-waiting:
+		if wait.Reason != "等待同一 115 账号的上一条请求结束" || wait.Since.IsZero() {
+			t.Fatalf("unexpected wait: %+v", wait)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("queued listing did not report its wait")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected cancellation, got %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("listing did not cancel while the account lock was held")
 	}
 }

@@ -936,6 +936,7 @@ export interface SyncTaskItem {
   mirror_plan?: MirrorPlanPreview;
   audit_running?: boolean;
   last_local_scan?: LocalScanInfo;
+  next_sync_at?: number;
   last_sync_at: number;
   created_at: number;
 }
@@ -1247,6 +1248,7 @@ export interface ScanSideProgress {
   phase?: string;
   page?: number;
   last_name?: string;
+  wait?: { reason: string; since: string; deadline?: string };
 }
 
 export interface TaskScanProgress {

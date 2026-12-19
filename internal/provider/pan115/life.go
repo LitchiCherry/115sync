@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/chenbin3625/OpenSync-fnOS/internal/provider"
@@ -30,7 +29,7 @@ type lifeRow struct {
 	Kind   flexInt64  `json:"type"`
 }
 type lifeWindow struct {
-	mu   sync.Mutex
+	mu   requestLock
 	at   time.Time
 	rows []lifeRow
 }
@@ -51,8 +50,10 @@ func (c *Client) Life115(ctx context.Context, cursor string) ([]provider.Life115
 	}
 	g := c.accountGate()
 	w := &g.life
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	if err := w.mu.lock(ctx, "等待同一 115 账号的操作事件读取结束"); err != nil {
+		return nil, "", false, err
+	}
+	defer w.mu.unlock()
 	if err := ctx.Err(); err != nil {
 		return nil, "", false, err
 	}
@@ -78,9 +79,11 @@ func (c *Client) Life115(ctx context.Context, cursor string) ([]provider.Life115
 		w.rows = reply.Data.List
 		w.at = time.Now()
 	} else {
-		g.mu.Lock()
+		if err := g.mu.lock(ctx, "等待同一 115 账号的上一条请求结束"); err != nil {
+			return nil, "", false, err
+		}
 		err := g.check(ctx, c.accountID())
-		g.mu.Unlock()
+		g.mu.unlock()
 		if err != nil {
 			return nil, "", false, err
 		}

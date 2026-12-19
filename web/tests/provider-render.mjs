@@ -36,7 +36,8 @@ try {
         started_at:'2026-12-19T08:30:00Z', comparison_step:'核验本地文件',
         checking_path:checked === 12 ? '影视/样片.mkv' : '影视/下一部.mkv', verified_files:checked,
         local:{directory:'影视',file:'影视/样片.mkv',dirs:3,files:20,listing:false},
-        remote:{directory:'影视',file:'影视/样片.mkv',dirs:2,files:18,listing:false},
+        remote:{directory:'影视',file:'影视/样片.mkv',dirs:2,files:18,listing:true,
+          wait:{reason:'等待 115 接口响应',since:new Date(Date.now()-12000).toISOString(),deadline:new Date(Date.now()+48000).toISOString()}},
       }},
     }}}));
     await page.goto('http://127.0.0.1:5176/picker.html');
@@ -51,6 +52,7 @@ try {
     assert.equal(await page.locator('.os-provider').count(), 1);
     await page.evaluate(()=>window.renderComparison());
     await page.getByText(/已核验 12 个文件/).waitFor();
+    await page.getByText(/等待 115 接口响应.*已等.*剩余约/).waitFor();
     await page.getByText('影视/样片.mkv', {exact:true}).waitFor();
     checked = 13;
     await page.getByText(/已核验 13 个文件/).waitFor();

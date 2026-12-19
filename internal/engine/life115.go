@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/chenbin3625/OpenSync-fnOS/internal/provider"
 )
@@ -63,7 +64,12 @@ func lifeParents(existing map[string]RemoteEntry, changes []provider.Life115Chan
 }
 
 func lifeScan(ctx context.Context, src provider.Life115Source, b provider.Backend, ignore *IgnoreMatcher, existing map[string]RemoteEntry, cursor string, allowMissing bool, baseline map[string]BaselineEntry, filter FileSizeFilter, nfc, recoverSwaps bool) (map[string]RemoteEntry, string, bool, []PathIssue, error) {
-	changes, next, full, err := src.Life115(ctx, cursor)
+	listingCtx := remoteListingContext(ctx, "")
+	provider.ReportListingWait(listingCtx, "正在读取 115 操作事件", time.Time{})
+	changes, next, full, err := src.Life115(listingCtx, cursor)
+	if err == nil {
+		provider.ReportListingProgress(listingCtx, provider.ListingProgress{})
+	}
 	if err != nil {
 		return nil, cursor, false, nil, err
 	}

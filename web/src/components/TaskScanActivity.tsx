@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Typography } from '@douyinfe/semi-ui';
 import { api, type ScanSideProgress, type SyncTaskItem, type TaskScanProgress } from '../lib/api';
 
+import { formatTimestamp } from '../lib/format';
+
 const { Text } = Typography;
 
 export function isScanActive(status: string) {
@@ -17,14 +19,17 @@ export function useTaskScanProgress(tasks: SyncTaskItem[]) {
   });
 }
 
-function ScanSide({ label, side }: { label: string; side: ScanSideProgress }) {
+function ScanSide({ label, side, sampledAt }: { label: string; side: ScanSideProgress; sampledAt: number }) {
+  const wait = side.wait;
+  const waitingSeconds = wait ? Math.max(0, Math.floor((sampledAt - Date.parse(wait.since)) / 1000)) : 0;
+  const remaining = wait?.deadline ? Math.max(0, Math.ceil((Date.parse(wait.deadline) - sampledAt) / 1000)) : null;
   const location = side.directory || '/';
   const item = side.last_name || side.file;
   return (
     <div style={{ minWidth: 0 }}>
       <Text size="small" type="secondary">
         {label} · {side.dirs} 个目录 · {side.files} 个文件
-        {side.page ? ` · ${side.phase}第 ${side.page} 页` : side.listing ? ' · 等待目录数据' : ''}
+        {side.page ? ` · ${side.phase}第 ${side.page} 页` : side.listing && !wait ? ' · 等待目录数据' : ''}
       </Text>
       <Text
         size="small"
@@ -35,6 +40,11 @@ function ScanSide({ label, side }: { label: string; side: ScanSideProgress }) {
       >
         {location}{item ? ` · ${item}` : ''}
       </Text>
+      {wait && (
+        <Text size="small" type={waitingSeconds >= 10 ? 'warning' : 'tertiary'} style={{ display: 'block', overflowWrap: 'anywhere' }}>
+          {wait.reason} · 已等 {waitingSeconds} 秒{remaining === null ? '' : ` · 剩余约 ${remaining} 秒`}
+        </Text>
+      )}
     </div>
   );
 }
@@ -52,8 +62,22 @@ export function TaskScanActivity({ scan, sampledAt }: { scan: TaskScanProgress; 
           {scan.checking_path}
         </Text>
       )}
-      <ScanSide label="本地" side={scan.local} />
-      <ScanSide label="云端" side={scan.remote} />
+      <ScanSide label="本地" side={scan.local} sampledAt={sampledAt} />
+      <ScanSide label="云端" side={scan.remote} sampledAt={sampledAt} />
+    </div>
+  );
+}
+
+export function TaskSyncError({ task }: { task: SyncTaskItem }) {
+  if (!task.last_error || !['error', 'auth_expired'].includes(task.status)) return null;
+  return (
+    <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+      <Text size="small" type="danger">{task.last_error}</Text>
+      {task.enabled && task.status === 'error' && Boolean(task.next_sync_at) && (
+        <Text size="small" type="tertiary" style={{ display: 'block' }}>
+          计划重试时间 {formatTimestamp(task.next_sync_at ?? 0)}
+        </Text>
+      )}
     </div>
   );
 }
