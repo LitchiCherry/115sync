@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/SheltonZhu/115driver/pkg/crypto/m115"
@@ -121,7 +122,20 @@ func (c *Client) verifyCookie(ctx context.Context) (*VerifyResult, error) {
 	}, nil
 }
 
-var errRestartCookieList = errors.New("115 目录接口已切换，重新读取分页")
+type cookieAccountGate struct {
+	mu sync.Mutex
+	next time.Time
+	blockedUntil time.Time
+}
+
+var cookieAccountGates sync.Map
+
+func (c *Client) accountGate() *cookieAccountGate {
+	_, uid, _ := parseAccountCookie(c.cookie)
+	id, _, _ := strings.Cut(uid, "_")
+	gate, _ := cookieAccountGates.LoadOrStore(id, &cookieAccountGate{})
+	return gate.(*cookieAccountGate)
+}
 
 func (c *Client) cookieFilesPage(ctx context.Context, cid string, limit, offset int64) (*filesListResp, error) {
 	c.cookieListMu.Lock()
@@ -158,29 +172,35 @@ func (c *Client) cookiePageLocked(ctx context.Context, cid string, limit, offset
 			UploadAt flexInt64  `json:"tp"`
 		} `json:"data"`
 	}
-	for {
-		if wait := time.Until(c.nextList); wait > 0 {
-			select {
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			case <-time.After(wait):
-			}
+	gate := c.accountGate()
+	gate.mu.Lock()
+	defer gate.mu.Unlock()
+	if time.Now().Before(gate.blockedUntil) {
+		return nil, fmt.Errorf("%w: 115 账号处于目录扫描冷却期", provider.ErrRecoveryRequired)
+	}
+	if wait := time.Until(gate.next); wait > 0 {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(wait):
 		}
-		endpoint := cookieFileList
-		if c.useWebList {
-			endpoint = cookieWebAPI + "/files"
-		}
-		_, err := c.cookieJSON(ctx, http.MethodGet, endpoint, query, nil, false, &out)
-		c.nextList = time.Now().Add(time.Second)
-		if err == nil {
-			break
-		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	_, err := c.cookieJSON(ctx, http.MethodGet, cookieFileList, query, nil, false, &out)
+	gate.next = time.Now().Add(time.Second)
+	if err != nil {
 		var apiErr *apiError
-		if !errors.As(err, &apiErr) || apiErr.HTTPStatus != http.StatusMethodNotAllowed {
-			return nil, err
+		if errors.As(err, &apiErr) && apiErr.HTTPStatus == http.StatusMethodNotAllowed {
+			gate.blockedUntil = time.Now().Add(5 * time.Minute)
+			return nil, fmt.Errorf("%w: 115 Cookie 目录接口返回 405，账号暂停扫描五分钟 (cid=%s): %v", provider.ErrRecoveryRequired, cid, err)
 		}
-		c.nextList = time.Now().Add(5 * time.Minute)
-		return nil, fmt.Errorf("%w: 115 Cookie 目录接口返回 405，已停止扫描，请稍后手动重试 (cid=%s): %v", provider.ErrRecoveryRequired, cid, err)
+		if errors.Is(err, provider.ErrRateLimited) {
+			gate.blockedUntil = time.Now().Add(max(5*time.Minute, provider.RateLimitRetryAfter(err)))
+			return nil, fmt.Errorf("%w: 115 账号目录请求限流: %v", provider.ErrRecoveryRequired, err)
+		}
+		return nil, err
 	}
 	if string(out.CID) != cid {
 		return nil, fmt.Errorf("%w: 115 Cookie 连接无法访问目录 CID %s", provider.ErrNotFound, cid)

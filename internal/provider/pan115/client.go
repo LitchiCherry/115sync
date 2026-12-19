@@ -63,8 +63,6 @@ type Client struct {
 	mkdirMu sync.Mutex
 
 	cookieListMu sync.Mutex
-	nextList time.Time
-	useWebList bool
 }
 
 // NewClient constructs a 115 client from provider.Pan115Options.
@@ -795,12 +793,7 @@ func (c *Client) listDirRaw(ctx context.Context, parentFID string) ([]Entry, err
 	}
 	c.cookieListMu.Lock()
 	defer c.cookieListMu.Unlock()
-	entries, err := c.listDirPages(ctx, parentFID)
-	if errors.Is(err, errRestartCookieList) {
-		// Discard partial pages when the endpoint changes its sort order.
-		return c.listDirPages(ctx, parentFID)
-	}
-	return entries, err
+	return c.listDirPages(ctx, parentFID)
 }
 
 func (c *Client) listDirPages(ctx context.Context, parentFID string) ([]Entry, error) {
