@@ -806,9 +806,9 @@ func (c *Client) listDirRaw(ctx context.Context, parentFID string) ([]Entry, err
 }
 
 func (c *Client) listDirPages(ctx context.Context, parentFID string) ([]Entry, error) {
-	return c.readPages(ctx, parentFID, false)
+	return c.readPages(ctx, parentFID, false, nil)
 }
-func (c *Client) readPages(ctx context.Context, parentFID string, recursive bool) ([]Entry, error) {
+func (c *Client) readPages(ctx context.Context, parentFID string, recursive bool, firstPage *filesListResp) ([]Entry, error) {
 	limit := int64(c.pageSize)
 	var (
 		offset      int64
@@ -819,7 +819,9 @@ func (c *Client) readPages(ctx context.Context, parentFID string, recursive bool
 	for pageNumber := int64(1); ; pageNumber++ {
 		var page *filesListResp
 		var err error
-		if c.cookie != "" {
+		if pageNumber == 1 && firstPage != nil {
+			page = firstPage
+		} else if c.cookie != "" {
 			page, err = c.readCookiePage(ctx, parentFID, limit, offset, recursive)
 		} else {
 			page, err = c.apiGetFilesPage(ctx, parentFID, limit, offset)

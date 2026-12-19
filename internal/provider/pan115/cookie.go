@@ -216,6 +216,10 @@ func (c *Client) withAccount(ctx context.Context, do func() error) (result error
 	return nil
 }
 func (c *Client) readCookiePage(ctx context.Context, cid string, limit, offset int64, recursive bool) (*filesListResp, error) {
+	return c.readCookiePageWithTimeout(ctx, cid, limit, offset, recursive, 0)
+}
+
+func (c *Client) readCookiePageWithTimeout(ctx context.Context, cid string, limit, offset int64, recursive bool, timeout time.Duration) (*filesListResp, error) {
 	query := url.Values{
 		"aid":      {"1"},
 		"cid":      {cid},
@@ -252,7 +256,22 @@ func (c *Client) readCookiePage(ctx context.Context, cid string, limit, offset i
 		query.Set("show_dir", "0")
 		query.Set("count_folders", "0")
 	}
-	if err := c.scanRequest(ctx, cookieFileList, query, &out); err != nil {
+	var err error
+	if timeout == 0 {
+		err = c.scanRequest(ctx, cookieFileList, query, &out)
+	} else {
+		// Count only time spent querying 115, excluding the shared account gate.
+		err = c.withAccount(ctx, func() error {
+			probeCtx, cancel := context.WithTimeoutCause(ctx, timeout, errTreeStatisticsTimeout)
+			defer cancel()
+			_, requestErr := c.cookieJSONLocked(probeCtx, http.MethodGet, cookieFileList, query, nil, false, &out)
+			if errors.Is(requestErr, context.DeadlineExceeded) && context.Cause(probeCtx) == errTreeStatisticsTimeout {
+				return errTreeStatisticsTimeout
+			}
+			return requestErr
+		})
+	}
+	if err != nil {
 		return nil, err
 	}
 	if out.Count == nil || out.Files == nil || (*out.Count == 0 && len(out.Files) > 0) {

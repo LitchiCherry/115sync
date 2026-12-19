@@ -8,9 +8,17 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/chenbin3625/OpenSync-fnOS/internal/provider"
 )
+
+const (
+	treeFileSplitThreshold = 100_000
+	treeStatisticsTimeout  = 3 * time.Second
+)
+
+var errTreeStatisticsTimeout = errors.New("115 子树文件数统计超时")
 
 type scanKey struct {
 	client *Client
@@ -20,7 +28,6 @@ type scanDir struct {
 	entry    Entry
 	children []Entry
 	ready    bool
-	direct   bool
 }
 
 func childPath(parent, name string) string {
@@ -45,9 +52,6 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 			return d.children, nil
 		}
 		root = d.entry
-		if d.direct {
-			root.PickCode = ""
-		}
 	} else if path != "" {
 		e, err := c.statEntryWithAncestors(provider.WithFreshMetadata(ctx), path, true)
 		if err != nil {
@@ -89,18 +93,35 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 		if root.PickCode != "" && root.FID != "0" {
 			first = entries
 		} else {
-			for _, e := range entries {
-				if e.IsDir {
-					k := scanKey{c, childPath(path, e.Name)}
-					if _, dup := scan.LoadOrStore(k, scanDir{entry: e, direct: wide}); dup {
-						return nil, ErrInconsistentListing
-					}
-				}
-			}
+			cacheDirectScanChildren(scan, c, path, entries)
 			return entries, nil
 		}
 	}
-	tree, err := c.cookieTree(ctx, root)
+	// Use the first recursive page as the count probe and reuse it for
+	// small subtrees. Split large or slow-to-count trees at directory boundaries.
+	firstPage, err := c.readCookiePageWithTimeout(ctx, root.FID, int64(c.pageSize), 0, true, treeStatisticsTimeout)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	split := errors.Is(err, errTreeStatisticsTimeout)
+	if err != nil && !split {
+		if errors.Is(err, provider.ErrNotFound) {
+			return nil, ErrInconsistentListing
+		}
+		return nil, fmt.Errorf("115 统计目录 %s: %w", root.FID, err)
+	}
+	if split || firstPage.Count > treeFileSplitThreshold {
+		entries := first
+		if entries == nil {
+			entries, err = c.listDirRaw(ctx, root.FID)
+			if err != nil {
+				return nil, err
+			}
+		}
+		cacheDirectScanChildren(scan, c, path, entries)
+		return entries, nil
+	}
+	tree, err := c.cookieTree(ctx, root, firstPage)
 	if errors.Is(err, provider.ErrNotFound) {
 		return nil, ErrInconsistentListing
 	}
@@ -126,23 +147,23 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 	// Validate all parent links before publishing any subdirectory.
 	paths := map[string]string{root.FID: path}
 	queue := []string{root.FID}
-	names := map[string]bool{path: true}
 	for i := 0; i < len(queue); i++ {
 		id := queue[i]
+		parent, visible := paths[id]
+		counts := scanNameCounts(tree[id])
 		for _, e := range tree[id] {
 			if !e.IsDir {
 				continue
 			}
-			p := childPath(paths[id], e.Name)
-			if names[p] {
-				return nil, ErrInconsistentListing
-			}
-			names[p] = true
-			paths[e.FID] = p
 			queue = append(queue, e.FID)
+			// Leave duplicate names in the parent listing so the engine can
+			// quarantine the ambiguous path. Never publish either subtree by name.
+			if visible && counts[e.Name] == 1 {
+				paths[e.FID] = childPath(parent, e.Name)
+			}
 		}
 	}
-	if len(paths) != len(tree) {
+	if len(queue) != len(tree) {
 		return nil, fmt.Errorf("%w: 115 目录链不完整", ErrInconsistentListing)
 	}
 	for id, p := range paths {
@@ -151,7 +172,24 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 	return tree[root.FID], nil
 }
 
-func (c *Client) cookieTree(ctx context.Context, root Entry) (map[string][]Entry, error) {
+func scanNameCounts(entries []Entry) map[string]int {
+	counts := make(map[string]int, len(entries))
+	for _, entry := range entries {
+		counts[entry.Name]++
+	}
+	return counts
+}
+
+func cacheDirectScanChildren(scan *sync.Map, client *Client, parent string, entries []Entry) {
+	counts := scanNameCounts(entries)
+	for _, entry := range entries {
+		if entry.IsDir && counts[entry.Name] == 1 {
+			scan.LoadOrStore(scanKey{client, childPath(parent, entry.Name)}, scanDir{entry: entry})
+		}
+	}
+}
+
+func (c *Client) cookieTree(ctx context.Context, root Entry, firstPage *filesListResp) (map[string][]Entry, error) {
 	defined := map[string]bool{root.FID: true}
 	tree := map[string][]Entry{root.FID: nil}
 	for page := 1; ; page++ {
@@ -187,6 +225,11 @@ func (c *Client) cookieTree(ctx context.Context, root Entry) (map[string][]Entry
 			}
 			tree[parent] = append(tree[parent], Entry{FID: id, ParentFID: parent, IsDir: true, Name: item.Name})
 		}
+		lastName := ""
+		if len(d.List) > 0 {
+			lastName = d.List[len(d.List)-1].Name
+		}
+		provider.ReportListingProgress(ctx, provider.ListingProgress{Phase: "子树目录", Page: int64(page), LastName: lastName})
 		if !bool(*d.Next) {
 			break
 		}
@@ -194,7 +237,7 @@ func (c *Client) cookieTree(ctx context.Context, root Entry) (map[string][]Entry
 	if len(defined) != len(tree) {
 		return nil, ErrInconsistentListing
 	}
-	files, err := c.readPages(ctx, root.FID, true)
+	files, err := c.readPages(ctx, root.FID, true, firstPage)
 	if err != nil {
 		return nil, err
 	}

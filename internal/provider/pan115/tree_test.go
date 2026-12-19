@@ -77,7 +77,7 @@ func TestCookieTreeDuplicate(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := newCookieTestClient(t, srv.URL)
-	if _, err := c.cookieTree(t.Context(), Entry{FID: "100", PickCode: "abc"}); !errors.Is(err, ErrInconsistentListing) {
+	if _, err := c.cookieTree(t.Context(), Entry{FID: "100", PickCode: "abc"}, nil); !errors.Is(err, ErrInconsistentListing) {
 		t.Fatal(err)
 	}
 }
@@ -96,5 +96,82 @@ func TestCookieTreeIncompleteListingStops(t *testing.T) {
 		if entries != nil || !errors.Is(err, provider.ErrRemoteChanged) || errors.Is(err, provider.ErrNotFound) {
 			t.Fatalf("unsafe listing %s: %v %v", body, entries, err)
 		}
+	}
+}
+
+func TestCookieTreeAdaptiveSplit(t *testing.T) {
+	for i, test := range []struct {
+		name string
+		slow bool
+	}{
+		{name: "large"},
+		{name: "statistics timeout", slow: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query()
+				switch {
+				case q.Get("cid") == "200" && q.Get("cur") == "0":
+					if test.slow {
+						<-r.Context().Done()
+						return
+					}
+					fmt.Fprintf(w, `{"state":true,"cid":200,"count":%d,"data":[{"fid":500,"cid":300,"n":"child.txt"}]}`, treeFileSplitThreshold+1)
+				case q.Get("cid") == "200" && q.Get("cur") == "1":
+					fmt.Fprint(w, `{"state":true,"cid":200,"count":2,"data":[{"cid":300,"pid":200,"n":"B","pc":"bbb"},{"fid":501,"cid":200,"n":"root.txt"}]}`)
+				case q.Get("cid") == "300" && q.Get("cur") == "0":
+					fmt.Fprint(w, `{"state":true,"cid":300,"count":1,"data":[{"fid":500,"cid":300,"n":"child.txt"}]}`)
+				case r.URL.Path == "/files/downfolders" && q.Get("pickcode") == "bbb":
+					fmt.Fprint(w, `{"state":true,"data":{"has_next_page":false,"list":[]}}`)
+				default:
+					t.Errorf("unexpected request %s", r.URL)
+					w.WriteHeader(http.StatusBadRequest)
+				}
+			}))
+			defer srv.Close()
+			c := newCookieTestClient(t, srv.URL)
+			c.cookie = fmt.Sprintf("UID=%d_A; CID=x; SEID=y", 9101+i)
+			ctx := provider.WithFullListing(t.Context())
+			provider.FullListing(ctx).Store(scanKey{c, "A"}, scanDir{entry: Entry{FID: "200", PickCode: "aaa", IsDir: true}})
+			a, err := c.List(ctx, "A")
+			if err != nil || len(a) != 2 || a[1].RelPath != "A/root.txt" {
+				t.Fatalf("split parent: %v %v", a, err)
+			}
+			b, err := c.List(ctx, "A/B")
+			if err != nil || len(b) != 1 || b[0].RelPath != "A/B/child.txt" {
+				t.Fatalf("batched child: %v %v", b, err)
+			}
+		})
+	}
+}
+
+func TestCookieTreeDuplicateDirectoryCanBeQuarantined(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/files":
+			fmt.Fprint(w, `{"state":true,"cid":200,"count":0,"data":[]}`)
+		case "/files/downfolders":
+			fmt.Fprint(w, `{"state":true,"data":{"has_next_page":false,"list":[{"fid":301,"pid":200,"fn":"duplicate"},{"fid":302,"pid":200,"fn":"duplicate"},{"fid":303,"pid":200,"fn":"other"}]}}`)
+		default:
+			t.Errorf("unexpected request %s", r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer srv.Close()
+	c := newCookieTestClient(t, srv.URL)
+	c.cookie = "UID=9103_A; CID=x; SEID=y"
+	ctx := provider.WithFullListing(t.Context())
+	scan := provider.FullListing(ctx)
+	scan.Store(scanKey{c, "A"}, scanDir{entry: Entry{FID: "200", PickCode: "aaa", IsDir: true}})
+	entries, err := c.List(ctx, "A")
+	if err != nil || len(entries) != 3 || entries[0].RelPath != entries[1].RelPath {
+		t.Fatalf("expected both candidates for quarantine, got %v %v", entries, err)
+	}
+	if _, found := scan.Load(scanKey{c, "A/duplicate"}); found {
+		t.Fatal("ambiguous subtree was published")
+	}
+	other, err := c.List(ctx, "A/other")
+	if err != nil || len(other) != 0 {
+		t.Fatalf("unaffected subtree: %v %v", other, err)
 	}
 }
