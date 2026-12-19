@@ -211,7 +211,12 @@ func computeMirrorDiff(baseline map[string]BaselineEntry, local map[string]Local
 		result.Actions = append(result.Actions, action)
 	}
 	for rel := range baseline {
-		if _, present := paths[pathKey(rel, fold)]; !present && !isQuarantinedRelPath(rel, opts.Quarantine) {
+		key := pathKey(rel, fold)
+		deferred := blocked[""] || blocked[key] || protectedDirs[key]
+		for parent := ParentPath(key); !deferred && parent != ""; parent = ParentPath(parent) {
+			deferred = blocked[parent]
+		}
+		if _, present := paths[key]; !present && !deferred {
 			result.BaselineDeletes = append(result.BaselineDeletes, rel)
 		}
 	}
@@ -250,10 +255,18 @@ func computeMirrorDiff(baseline map[string]BaselineEntry, local map[string]Local
 	return result
 }
 
-func verifyMirrorFiles(ctx context.Context, root *os.Root, backend provider.Backend, local map[string]LocalEntry, remote map[string]RemoteEntry, caps ProviderCaps, taskLimit, globalLimit *BandwidthLimiter) (map[string]bool, error) {
+func verifyMirrorFiles(ctx context.Context, root *os.Root, backend provider.Backend, local map[string]LocalEntry, remote map[string]RemoteEntry, opts DiffOptions, taskLimit, globalLimit *BandwidthLimiter) (map[string]bool, error) {
 	verified := make(map[string]bool)
-	transformed := caps.CryptEnabled || caps.CompressionEnabled
+	transformed := opts.Caps.CryptEnabled || opts.Caps.CompressionEnabled
+	fold := opts.Mode == ModeMirrorUpload && opts.Caps.CaseInsensitive
+	quarantine := make(map[string]string, len(opts.Quarantine))
+	for rel, reason := range opts.Quarantine {
+		quarantine[pathKey(rel, fold)] = reason
+	}
 	for rel, loc := range local {
+		if isQuarantinedRelPath(pathKey(rel, fold), quarantine) {
+			continue
+		}
 		rem, ok := remote[rel]
 		if !ok || loc.Skipped || rem.Skipped || loc.EntryType != EntryFile || rem.EntryType != EntryFile {
 			continue

@@ -283,9 +283,10 @@ func scanRemotePartialDirsWithIssues(
 		}
 
 		var rawItems []provider.RemoteEntry
+		reportRemoteListing(ctx, rawDir, nil, true)
 		err := scanRemoteRetry(ctx, backend, func() error {
 			var lerr error
-			rawItems, lerr = backend.List(ctx, rawDir)
+			rawItems, lerr = backend.List(remoteListingContext(ctx, rawDir), rawDir)
 			return lerr
 		})
 		if err != nil {
@@ -302,6 +303,7 @@ func scanRemotePartialDirsWithIssues(
 			return nil, issues, fmt.Errorf("list remote %q: %w", rawDir, err)
 		}
 
+		reportRemoteListing(ctx, rawDir, rawItems, false)
 		filtered, err := normalizeListedItems(rawDir, rawItems, caps, false)
 		if err != nil {
 			return nil, issues, err
@@ -957,14 +959,16 @@ func listRemoteDirBatch(ctx context.Context, backend provider.Backend, dirs []bf
 	if workers == 1 {
 		for i, dir := range dirs {
 			var rawItems []provider.RemoteEntry
+			reportRemoteListing(ctx, dir.rawDir, nil, true)
 			err := scanRemoteRetry(ctx, backend, func() error {
 				var lerr error
-				rawItems, lerr = backend.List(ctx, dir.rawDir)
+				rawItems, lerr = backend.List(remoteListingContext(ctx, dir.rawDir), dir.rawDir)
 				return lerr
 			})
 			if err != nil {
 				return nil, fmt.Errorf("list remote %q: %w", dir.rawDir, err)
 			}
+			reportRemoteListing(ctx, dir.rawDir, rawItems, false)
 			results[i] = rawItems
 		}
 		return results, nil
@@ -993,15 +997,17 @@ func listRemoteDirBatch(ctx context.Context, backend provider.Backend, dirs []bf
 			for i := range jobs {
 				dir := dirs[i]
 				var rawItems []provider.RemoteEntry
+				reportRemoteListing(workerCtx, dir.rawDir, nil, true)
 				err := scanRemoteRetry(workerCtx, backend, func() error {
 					var lerr error
-					rawItems, lerr = backend.List(workerCtx, dir.rawDir)
+					rawItems, lerr = backend.List(remoteListingContext(workerCtx, dir.rawDir), dir.rawDir)
 					return lerr
 				})
 				if err != nil {
 					fail(fmt.Errorf("list remote %q: %w", dir.rawDir, err))
 					return
 				}
+				reportRemoteListing(workerCtx, dir.rawDir, rawItems, false)
 				results[i] = rawItems
 			}
 		}()

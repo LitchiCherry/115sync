@@ -356,10 +356,11 @@ type TaskTransferProgress struct {
 // TransferSnapshot is the aggregate live bandwidth and active transfers payload
 // served by GET /api/v1/transfers/active and pushed on WebSocket transfer.snapshot.
 type TransferSnapshot struct {
-	UploadBPS    int64                  `json:"upload_bps"`
-	DownloadBPS  int64                  `json:"download_bps"`
-	Transfers    []ActiveTransfer       `json:"transfers"`
-	TaskProgress []TaskTransferProgress `json:"task_progress"`
+	ScanProgress map[string]TaskScanProgress `json:"scan_progress,omitempty"`
+	UploadBPS    int64                       `json:"upload_bps"`
+	DownloadBPS  int64                       `json:"download_bps"`
+	Transfers    []ActiveTransfer            `json:"transfers"`
+	TaskProgress []TaskTransferProgress      `json:"task_progress"`
 }
 
 // ProviderCapsFromBackend maps provider.Capabilities + crypt state into diff engine ProviderCaps.

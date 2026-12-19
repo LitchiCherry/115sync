@@ -163,8 +163,8 @@ func TestPan115CookieMutationAndUploadRequests(t *testing.T) {
 		t.Fatalf("rate limit did not suspend the account: %v", err)
 	}
 	var rateLimit *provider.RateLimitError
-	if !errors.As(err, &rateLimit) || rateLimit.RetryAfter != 2*time.Second {
-		t.Fatalf("expected Retry-After on upload init, got %v", err)
+	if !errors.As(err, &rateLimit) || rateLimit.RetryAfter < 29*time.Minute || rateLimit.RetryAfter > 30*time.Minute {
+		t.Fatalf("expected account cooldown to supersede the shorter HTTP Retry-After, got %v", err)
 	}
 }
 

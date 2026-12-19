@@ -297,6 +297,9 @@ func walkLocalSubtree(
 			return ctxErr
 		}
 		relPath := NormalizeRelPathNFC(rawRelPath, normalizeNFC)
+		if err == nil {
+			reportLocalScanEntry(ctx, relPath, d.IsDir())
+		}
 		if err != nil {
 			if rawRelPath == "." {
 				return wrapPermissionHint("scan local root", root.Name(), err)

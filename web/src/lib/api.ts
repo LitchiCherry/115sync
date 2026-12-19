@@ -1238,7 +1238,25 @@ export interface TaskTransferProgress {
   bytes_total: number;
 }
 
+export interface ScanSideProgress {
+  directory: string;
+  file: string;
+  dirs: number;
+  files: number;
+  listing: boolean;
+  phase?: string;
+  page?: number;
+  last_name?: string;
+}
+
+export interface TaskScanProgress {
+  started_at: string;
+  local: ScanSideProgress;
+  remote: ScanSideProgress;
+}
+
 export interface TransferSnapshot {
+  scan_progress?: Record<string, TaskScanProgress>;
   upload_bps: number;
   download_bps: number;
   transfers: ActiveTransfer[];

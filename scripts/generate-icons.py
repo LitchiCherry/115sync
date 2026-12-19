@@ -25,10 +25,6 @@ def sd_rounded_box(px: float, py: float, bx: float, by: float, r: float) -> floa
     return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - r
 
 
-def sd_circle(px: float, py: float, cx: float, cy: float, r: float) -> float:
-    return math.hypot(px - cx, py - cy) - r
-
-
 def sd_arc(px: float, py: float, cx: float, cy: float, r: float, a0: float, a1: float, half_w: float) -> float:
     """Exact SDF for a circular arc from angle a0 to a1 (radians, a0 < a1) with rounded caps."""
     dx = px - cx
@@ -89,14 +85,10 @@ def make_arrow_triangle(cx: float, cy: float, r: float, angle: float) -> tuple[t
     return v0, v1, v2
 
 
-def sd_cloud(x: float, y: float) -> float:
-    return min(
-        sd_circle(x, y, -0.30, 0.11, 0.23),
-        sd_circle(x, y, -0.04, -0.07, 0.30),
-        sd_circle(x, y, 0.24, 0.04, 0.22),
-        sd_circle(x, y, 0.34, 0.14, 0.20),
-        sd_rounded_box(x - 0.02, y - 0.19, 0.32, 0.15, 0.04),
-    )
+def sd_folder(x: float, y: float) -> float:
+    body = sd_rounded_box(x, y - 0.06, 0.58, 0.35, 0.09)
+    tab = sd_rounded_box(x + 0.30, y + 0.29, 0.28, 0.13, 0.08)
+    return min(body, tab)
 
 
 def blend_over(
@@ -116,9 +108,9 @@ def render_icon(size: int) -> bytes:
     aa = 2.0 / size
     edge = 0.75 * aa
 
-    sync_cx, sync_cy = 0.01, 0.05
-    sync_r = 0.165
-    sync_w = 0.028
+    sync_cx, sync_cy = 0.0, 0.055
+    sync_r = 0.22
+    sync_w = 0.039
 
     a1_start, a1_end = math.radians(-155.0), math.radians(-28.0)
     a2_start, a2_end = math.radians(25.0), math.radians(152.0)
@@ -133,7 +125,7 @@ def render_icon(size: int) -> bytes:
         for px in range(size):
             x = ((px + 0.5) / size) * 2.0 - 1.0
 
-            # 1. Rounded square blue gradient background.
+            # 1. Rounded square indigo gradient background.
             d_bg = sd_rounded_box(x, y, 0.90, 0.90, 0.24)
             bg_alpha = 1.0 - smoothstep(-edge, edge, d_bg)
             if bg_alpha <= 0.0:
@@ -141,16 +133,16 @@ def render_icon(size: int) -> bytes:
                 continue
 
             g = clamp((x + y + 1.8) / 3.6, 0.0, 1.0)
-            r = 56.0 + (20.0 - 56.0) * g
-            gr = 158.0 + (78.0 - 158.0) * g
-            b = 255.0 + (212.0 - 255.0) * g
+            r = 76.0 + (19.0 - 76.0) * g
+            gr = 69.0 + (25.0 - 69.0) * g
+            b = 169.0 + (64.0 - 169.0) * g
 
             # Subtle top radial glow for depth.
             glow_d = math.hypot(x * 0.95, y + 0.55)
             glow = max(0.0, 1.0 - glow_d / 1.25)
             glow = glow * glow * 0.20
             r = r + (175.0 - r) * glow
-            gr = gr + (225.0 - gr) * glow
+            gr = gr + (192.0 - gr) * glow
             b = b + (255.0 - b) * glow
 
             # Crisp subtle inner rim highlight.
@@ -159,24 +151,24 @@ def render_icon(size: int) -> bytes:
             gr = min(255.0, gr + 255.0 * rim)
             b = min(255.0, b + 255.0 * rim)
 
-            # 2. Soft drop shadow underneath cloud.
-            d_shadow = sd_cloud(x, y - 0.045)
+            # 2. Soft drop shadow underneath folder.
+            d_shadow = sd_folder(x, y - 0.045)
             shadow_alpha = (1.0 - smoothstep(-0.02, 0.09, d_shadow)) * 0.22
             if shadow_alpha > 0.0:
                 r, gr, b, _ = blend_over(r, gr, b, 1.0, 8.0, 32.0, 96.0, shadow_alpha)
 
-            # 3. Crisp white cloud emblem.
-            d_cloud = sd_cloud(x, y)
-            cloud_alpha = 1.0 - smoothstep(-edge, edge, d_cloud)
-            if cloud_alpha > 0.0:
-                # Very slight vertical sheen on the white cloud.
+            # 3. Crisp white folder emblem.
+            d_folder = sd_folder(x, y)
+            folder_alpha = 1.0 - smoothstep(-edge, edge, d_folder)
+            if folder_alpha > 0.0:
+                # Very slight vertical sheen on the white folder.
                 cy_t = clamp((y + 0.37) / 0.71, 0.0, 1.0)
-                cr = 255.0 - 8.0 * cy_t
-                cg = 255.0 - 5.0 * cy_t
-                cb = 255.0
-                r, gr, b, _ = blend_over(r, gr, b, 1.0, cr, cg, cb, cloud_alpha)
+                cr = 239.0 - 97.0 * cy_t
+                cg = 255.0 - 14.0 * cy_t
+                cb = 252.0 - 49.0 * cy_t
+                r, gr, b, _ = blend_over(r, gr, b, 1.0, cr, cg, cb, folder_alpha)
 
-            # 4. Bidirectional circular sync emblem centered inside the cloud.
+            # 4. Bidirectional circular sync emblem centered inside the folder.
             d_sync = min(
                 sd_arc(x, y, sync_cx, sync_cy, sync_r, a1_start, a1_end, sync_w),
                 sd_arc(x, y, sync_cx, sync_cy, sync_r, a2_start, a2_end, sync_w),
@@ -185,7 +177,7 @@ def render_icon(size: int) -> bytes:
             )
             sync_alpha = 1.0 - smoothstep(-edge, edge, d_sync)
             if sync_alpha > 0.0:
-                r, gr, b, _ = blend_over(r, gr, b, 1.0, 27.0, 102.0, 226.0, sync_alpha)
+                r, gr, b, _ = blend_over(r, gr, b, 1.0, 15.0, 92.0, 100.0, sync_alpha)
 
             raw.extend((
                 int(clamp(round(r), 0, 255)),

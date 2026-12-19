@@ -88,7 +88,7 @@ func formatPathIssueSummary(issues []PathIssue) string {
 		suffix = " 等"
 	}
 	return "远端 " + strconv.Itoa(len(paths)) + " 个路径因云端状态不明确已隔离本轮同步（" +
-		strings.Join(sample, "、") + suffix + "），详见冲突列表；其余路径已继续同步"
+		strings.Join(sample, "、") + suffix + "），详见冲突列表"
 }
 
 func joinSummaryParts(parts ...string) string {

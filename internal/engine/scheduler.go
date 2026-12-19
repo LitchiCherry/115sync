@@ -217,6 +217,7 @@ func IsScheduleAllowed(enabled bool, grid [][]bool, now time.Time) bool {
 // periodic full/delta polling, fsnotify watch triggers, pause/resume, rescan, and
 // mass-delete circuit breaker approval.
 type Scheduler struct {
+	scanProgress      sync.Map
 	store             StateStore
 	opener            BackendOpener
 	events            EventSink
@@ -1472,7 +1473,9 @@ func (s *Scheduler) ApproveCircuit(ctx context.Context, taskID, planID string) e
 
 // ActiveTransfers returns the live transfer progress snapshot across all tasks.
 func (s *Scheduler) ActiveTransfers() TransferSnapshot {
-	return s.progress.Snapshot()
+	snapshot := s.progress.Snapshot()
+	snapshot.ScanProgress = s.scanProgressSnapshot()
+	return snapshot
 }
 
 // WatchStats returns active inotify watch count and host max_user_watches limit.
@@ -1997,6 +2000,8 @@ func (s *Scheduler) executeTaskRun(
 	}
 
 	// Stage 1: Scanning
+	runCtx, endScanProgress := s.beginScanProgress(runCtx, spec.ID)
+	defer endScanProgress()
 	if err := setStatus(StatusScanning); err != nil {
 		if !finishIfCanceled() {
 			finishRun(RunStatusFailed, StatusError, fmt.Sprintf("record scanning status: %v", err))
@@ -2505,7 +2510,7 @@ func (s *Scheduler) executeTaskRun(
 			pacer = pp.Pacer()
 		}
 		nextAt := recordBackoff(false, isRL, rateLimitDelay(pacer, remoteErr))
-		finishRunWithNext(RunStatusFailed, StatusError, fmt.Sprintf("remote scan: %v", remoteErr), nextAt)
+		finishRunWithNext(RunStatusFailed, StatusError, fmt.Sprintf("云端扫描中止：%v。本轮尚未执行同步", remoteErr), nextAt)
 		return
 	}
 
@@ -2532,6 +2537,7 @@ func (s *Scheduler) executeTaskRun(
 		}
 	}
 
+	endScanProgress()
 	if err := setStatus(StatusDiffing); err != nil {
 		if !finishIfCanceled() {
 			finishRun(RunStatusFailed, StatusError, fmt.Sprintf("record diffing status: %v", err))
@@ -2575,7 +2581,7 @@ func (s *Scheduler) executeTaskRun(
 	// current rules ignore. Filter the final snapshots unconditionally before
 	// asking ComputeDiff to reuse them without its own filtering copies.
 	if mirror {
-		if !localFull || !remoteFull || localReport.PermissionDeniedCount > 0 || len(remoteIssues) > 0 {
+		if !localFull || !remoteFull || localReport.PermissionDeniedCount > 0 {
 			s.recordPathIssueConflicts(runCtx, spec.ID, run.ID, remoteIssues)
 			summary := joinSummaryParts(formatPermissionDeniedSummary(localReport), formatPathIssueSummary(remoteIssues))
 			finishRun(RunStatusFailed, StatusError, joinSummaryParts("镜像同步需要完整、可读的两端目录", summary))
@@ -2585,7 +2591,7 @@ func (s *Scheduler) executeTaskRun(
 		diffOpts.MirrorPending = spec.MirrorPending || spec.RestorePending || checkingCircuit
 		executor.refreshBandwidth(runCtx)
 		taskDown := NewBandwidthLimiter(spec.BandwidthDownKBps)
-		diffOpts.MirrorVerifiedFiles, err = verifyMirrorFiles(runCtx, localRoot, backend, localSnap, remoteSnap, diffCaps,
+		diffOpts.MirrorVerifiedFiles, err = verifyMirrorFiles(runCtx, localRoot, backend, localSnap, remoteSnap, diffOpts,
 			taskDown, executor.globalDownLimiter)
 		if err == nil {
 			diffRes = ComputeDiff(baseline, localSnap, remoteSnap, diffOpts)

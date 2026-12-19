@@ -16,7 +16,7 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
   Button,
@@ -61,6 +61,7 @@ import {
   api,
   type ActiveTransfer,
   type RemoteItem,
+  type ScanSideProgress,
   type SyncTaskItem,
   type TaskTransferProgress,
 } from '../../lib/api';
@@ -302,9 +303,45 @@ export default function TaskListTab({
     return map;
   }, [activeTransfers]);
 
+  const hasScanningTask = tasks.some((task) => task.status === 'scanning');
+  const scanProgress = useQuery({
+    queryKey: ['active-scan-progress'],
+    queryFn: api.getActiveTransfers,
+    enabled: hasScanningTask,
+    refetchInterval: 1000,
+  });
+
+  const renderScanSide = (label: string, side: ScanSideProgress) => {
+    const location = side.directory || '/';
+    const item = side.last_name || side.file;
+    return (
+      <div key={label} style={{ minWidth: 0 }}>
+        <Text size="small" type="secondary">
+          {label} · {side.dirs} 个目录 · {side.files} 个文件
+          {side.page ? ` · ${side.phase}第 ${side.page} 页` : side.listing ? ' · 等待目录数据' : ''}
+        </Text>
+        <Text size="small" type="tertiary" className="cs-mono"
+          ellipsis={{ showTooltip: true }} style={{ display: 'block' }}>
+          {location}{item ? ` · ${item}` : ''}
+        </Text>
+      </div>
+    );
+  };
+
   const renderTaskActivity = (task: SyncTaskItem) => {
     const isRunning = ['running', 'scanning', 'diffing'].includes(task.status);
     if (!isRunning) return null;
+    const scan = scanProgress.data?.scan_progress?.[task.id];
+    if (task.status === 'scanning' && scan) {
+      const elapsed = Math.max(0, Math.floor((scanProgress.dataUpdatedAt - Date.parse(scan.started_at)) / 1000));
+      return (
+        <div style={{ display: 'grid', gap: 4, minWidth: 0, width: '100%' }}>
+          <Text size="small" type="tertiary">已扫描 {elapsed} 秒</Text>
+          {renderScanSide('本地', scan.local)}
+          {renderScanSide('云端', scan.remote)}
+        </div>
+      );
+    }
     const transfer = activeTransferByTask.get(task.id);
     if (!transfer) {
       const label =

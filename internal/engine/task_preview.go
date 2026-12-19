@@ -144,7 +144,7 @@ func (s *Scheduler) previewDiff(ctx context.Context, spec TaskSpec) (DryRunResul
 	diffCaps := ProviderCapsFromBackend(caps, spec.CryptEnabled || crypt)
 	diffCaps.CompressionEnabled = caps.CompressionEnabled || spec.CompressionEnabled
 	if !mirror && !diffCaps.CryptEnabled && !diffCaps.CompressionEnabled {
-		if err := populateCrossSideLocalHashes(ctx, root, baseline, nil, local, remote, diffCaps, &report); err != nil {
+		if err := populateCrossSideLocalHashes(ctx, root, baseline, nil, local, remote, opts, &report); err != nil {
 			return fail(err)
 		}
 	}
@@ -168,7 +168,7 @@ func (s *Scheduler) previewDiff(ctx context.Context, spec TaskSpec) (DryRunResul
 		Now: time.Now().UTC(),
 	}
 	var diff DiffResult
-	if !mirror || result.ScanComplete {
+	if !mirror || report.PermissionDeniedCount == 0 {
 		if mirror {
 			s.mu.Lock()
 			executor := s.executor

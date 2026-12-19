@@ -192,15 +192,24 @@ func (c *Client) withAccount(ctx context.Context, do func() error) (result error
 		var apiErr *apiError
 		if errors.Is(err, errCookieEnvelope) {
 			gate.blockedUntil = time.Now().Add(30 * time.Minute)
-			return fmt.Errorf("%w: 115 接口响应异常，暂停请求 30 分钟: %v", provider.ErrRecoveryRequired, err)
+			return fmt.Errorf("%w: %w", provider.ErrRecoveryRequired, &provider.RateLimitError{
+				RetryAfter: time.Until(gate.blockedUntil),
+				Message:    fmt.Sprintf("115 账号暂停至 %s：%v", gate.blockedUntil.Format(time.RFC3339), err),
+			})
 		}
 		if errors.As(err, &apiErr) && (apiErr.HTTPStatus == 405 || apiErr.HTTPStatus == 403 || apiErr.Code == 405 || apiErr.Code == 403) {
 			gate.blockedUntil = time.Now().Add(max(30*time.Minute, apiErr.RetryAfter))
-			return fmt.Errorf("%w: 115 Cookie 接口拒绝请求，账号暂停至少 30 分钟: %v", provider.ErrRecoveryRequired, err)
+			return fmt.Errorf("%w: %w", provider.ErrRecoveryRequired, &provider.RateLimitError{
+				RetryAfter: time.Until(gate.blockedUntil),
+				Message:    fmt.Sprintf("115 账号暂停至 %s：%v", gate.blockedUntil.Format(time.RFC3339), err),
+			})
 		}
 		if errors.Is(err, provider.ErrRateLimited) {
 			gate.blockedUntil = time.Now().Add(max(30*time.Minute, provider.RateLimitRetryAfter(err)))
-			return fmt.Errorf("%w: 115 账号请求限流: %w", provider.ErrRecoveryRequired, err)
+			return fmt.Errorf("%w: %w", provider.ErrRecoveryRequired, &provider.RateLimitError{
+				RetryAfter: time.Until(gate.blockedUntil),
+				Message:    fmt.Sprintf("115 账号暂停至 %s：%v", gate.blockedUntil.Format(time.RFC3339), err),
+			})
 		}
 		return err
 	}

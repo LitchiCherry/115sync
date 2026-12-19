@@ -1,0 +1,113 @@
+package engine
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/chenbin3625/OpenSync-fnOS/internal/provider"
+)
+
+type ScanSideProgress struct {
+	Directory string `json:"directory"`
+	File      string `json:"file"`
+	Dirs      int    `json:"dirs"`
+	Files     int    `json:"files"`
+	Page      int64  `json:"page,omitempty"`
+	Phase     string `json:"phase,omitempty"`
+	LastName  string `json:"last_name,omitempty"`
+	Listing   bool   `json:"listing"`
+}
+
+type TaskScanProgress struct {
+	StartedAt time.Time        `json:"started_at"`
+	Local     ScanSideProgress `json:"local"`
+	Remote    ScanSideProgress `json:"remote"`
+}
+
+type scanProgressKey struct{}
+
+type scanProgress struct {
+	mu sync.Mutex
+	TaskScanProgress
+}
+
+func (s *Scheduler) beginScanProgress(ctx context.Context, taskID string) (context.Context, func()) {
+	progress := &scanProgress{TaskScanProgress: TaskScanProgress{StartedAt: time.Now()}}
+	s.scanProgress.Store(taskID, progress)
+	return context.WithValue(ctx, scanProgressKey{}, progress), func() {
+		s.scanProgress.CompareAndDelete(taskID, progress)
+	}
+}
+
+func (s *Scheduler) scanProgressSnapshot() map[string]TaskScanProgress {
+	items := make(map[string]TaskScanProgress)
+	s.scanProgress.Range(func(key, value any) bool {
+		progress := value.(*scanProgress)
+		progress.mu.Lock()
+		items[key.(string)] = progress.TaskScanProgress
+		progress.mu.Unlock()
+		return true
+	})
+	return items
+}
+
+func reportLocalScanEntry(ctx context.Context, rel string, directory bool) {
+	progress, ok := ctx.Value(scanProgressKey{}).(*scanProgress)
+	if !ok {
+		return
+	}
+	progress.mu.Lock()
+	defer progress.mu.Unlock()
+	if directory {
+		progress.Local.Dirs++
+		progress.Local.Directory = rel
+		progress.Local.File = ""
+		return
+	}
+	progress.Local.Files++
+	progress.Local.Directory = ParentPath(rel)
+	progress.Local.File = rel
+}
+
+func reportRemoteListing(ctx context.Context, dir string, entries []provider.RemoteEntry, listing bool) {
+	progress, ok := ctx.Value(scanProgressKey{}).(*scanProgress)
+	if !ok {
+		return
+	}
+	progress.mu.Lock()
+	defer progress.mu.Unlock()
+	progress.Remote.Directory = dir
+	progress.Remote.Listing = listing
+	progress.Remote.Page = 0
+	progress.Remote.Phase = ""
+	progress.Remote.LastName = ""
+	progress.Remote.File = ""
+	if listing {
+		return
+	}
+	progress.Remote.Dirs++
+	for _, entry := range entries {
+		if !entry.IsDir {
+			progress.Remote.Files++
+			progress.Remote.File = entry.RelPath
+		}
+	}
+}
+
+func remoteListingContext(ctx context.Context, dir string) context.Context {
+	progress, ok := ctx.Value(scanProgressKey{}).(*scanProgress)
+	if !ok {
+		return ctx
+	}
+	return provider.WithListingProgress(ctx, func(update provider.ListingProgress) {
+		progress.mu.Lock()
+		defer progress.mu.Unlock()
+		progress.Remote.Directory = dir
+		progress.Remote.Listing = true
+		progress.Remote.Page = update.Page
+		progress.Remote.Phase = update.Phase
+		progress.Remote.LastName = update.LastName
+		progress.Remote.File = ""
+	})
+}
