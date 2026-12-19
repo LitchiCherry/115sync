@@ -39,7 +39,7 @@ import {
   type TaskTransferProgress,
   type TransferLogItem,
 } from '../../lib/api';
-import { isScanActive, TaskScanActivity, TaskSyncError, useTaskScanProgress } from '../TaskScanActivity';
+import { isScanActive, ScanWaitStatus, TaskSyncError, useTaskScanProgress } from '../TaskScanActivity';
 import { isTrimAclPermissionError } from '../../lib/aclDiagnosis';
 import { describeRemoteError } from '../../lib/remoteError';
 import {
@@ -101,36 +101,27 @@ function getHealthTaskMeta(report: HealthTask): {
   label: string;
   color: TagColor;
   accent: StatusTone;
-} {
-  if (!report.enabled || report.status === 'paused') {
-    return { label: '已暂停', color: 'grey', accent: 'paused' };
+} | null {
+  switch (report.status) {
+    case 'auth_expired':
+      return { label: '凭据过期', color: 'orange', accent: 'error' };
+    case 'error':
+    case 'failed':
+    case 'circuit_open':
+      return { label: getStatusTagMeta(report.status).label, color: 'red', accent: 'error' };
+    case 'partial':
+      return { label: '部分失败', color: 'amber', accent: 'warn' };
   }
-  if (report.status === 'error' || report.status === 'failed' || report.status === 'circuit_open') {
-    const meta = getStatusTagMeta(report.status);
-    return { label: meta.label, color: 'red', accent: 'error' };
+  if (report.consecutive_failures > 0) {
+    return { label: '有失败记录', color: 'amber', accent: 'warn' };
   }
-  if (report.status === 'auth_expired') {
-    return { label: '凭据过期', color: 'orange', accent: 'error' };
+  if (report.long_time_without_sync) {
+    return { label: '长期未成功', color: 'amber', accent: 'warn' };
   }
-  if (report.status === 'partial') {
-    return { label: '部分失败', color: 'amber', accent: 'warn' };
+  if ((report.pending_count ?? 0) > 0) {
+    return { label: '有待处理事项', color: 'amber', accent: 'warn' };
   }
-  if (['running', 'scanning', 'diffing'].includes(report.status)) {
-    const meta = getStatusTagMeta(report.status);
-    return { label: meta.label, color: meta.color, accent: 'syncing' };
-  }
-  if (report.status === 'idle') {
-    if (report.consecutive_failures > 0 || report.long_time_without_sync) {
-      return { label: '空闲', color: 'amber', accent: 'warn' };
-    }
-    return { label: '空闲', color: 'green', accent: 'normal' };
-  }
-  const meta = getStatusTagMeta(report.status);
-  return {
-    label: meta.label,
-    color: meta.color,
-    accent: report.consecutive_failures > 0 || report.long_time_without_sync ? 'warn' : 'normal',
-  };
+  return null;
 }
 
 export interface OverviewTabProps {
@@ -196,8 +187,9 @@ export default function OverviewTab({
     return tasks
       .map((task) => {
         const report = healthByTask.get(task.id);
-        if (!report) return null;
-        return { task, report, meta: getHealthTaskMeta(report) };
+        if (!report || !task.enabled || task.status === 'paused') return null;
+        const meta = getHealthTaskMeta(report);
+        return meta ? { task, report, meta } : null;
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
   }, [health.data, healthByTask, tasks]);
@@ -242,19 +234,6 @@ export default function OverviewTab({
     () => taskProgress.filter((item) => taskIdSet.has(item.task_id)),
     [taskProgress, taskIdSet],
   );
-
-  const taskProgressByTask = useMemo(() => {
-    const map = new Map<string, TaskTransferProgress[]>();
-    for (const item of remoteTaskProgress) {
-      const list = map.get(item.task_id);
-      if (list) {
-        list.push(item);
-      } else {
-        map.set(item.task_id, [item]);
-      }
-    }
-    return map;
-  }, [remoteTaskProgress]);
 
   const overallProgress = useMemo(
     () => remoteTaskProgress.reduce(
@@ -991,88 +970,14 @@ export default function OverviewTab({
                         >
                           {getSyncDirectionArrow(task.mode)} {task.remote_path}
                         </Text>
-                        {(taskProgressByTask.get(task.id) ?? []).map((progress) => {
-                          const pct = progressPercent(
-                            progress.files_done,
-                            progress.files_total,
-                            progress.bytes_done,
-                            progress.bytes_total,
-                          );
-                          return (
-                            <div
-                              key={`${task.id}-${progress.direction}`}
-                              className="cs-overview-task-progress"
-                            >
-                              <div className="cs-overview-task-progress-head">
-                                <Text
-                                  size="small"
-                                  type="tertiary"
-                                  className="cs-overview-task-progress-files"
-                                  ellipsis={{ showTooltip: true }}
-                                >
-                                  {progress.direction === 'upload' ? '上传' : '下载'}{' '}
-                                  {progress.files_done}/{progress.files_total} · {pct}%
-                                </Text>
-                                <Text size="small" type="tertiary" className="cs-mono cs-overview-task-progress-bytes">
-                                  {formatBytes(progress.bytes_done)} / {formatBytes(progress.bytes_total)}
-                                </Text>
-                              </div>
-                              <Progress percent={pct} size="small" />
-                            </div>
-                          );
-                        })}
-                        {scan && <TaskScanActivity scan={scan} sampledAt={scanProgress.dataUpdatedAt} />}
-                        <TaskSyncError task={task} />
+                        {scan?.remote.wait && (
+                          <ScanWaitStatus wait={scan.remote.wait} sampledAt={scanProgress.dataUpdatedAt} />
+                        )}
                         <Space spacing={6} style={{ marginTop: 3 }} wrap>
                           <StatusTag
                             label={getStatusTagMeta(task.status).label}
                             color={STATUS_TONE_TAG_COLOR[tone]}
                           />
-                          {isTrimAclPermissionError(task.last_error) && (
-                            <Popover
-                              trigger="click"
-                              position="bottomLeft"
-                              content={
-                                <div
-                                  style={{
-                                    maxWidth: 'min(480px, calc(100vw - 32px))',
-                                    padding: '10px 12px',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: 8,
-                                  }}
-                                >
-                                  <Text strong type="danger" size="small">
-                                    任务权限异常（{task.local_path}）
-                                  </Text>
-                                  <div
-                                    className="cs-code"
-                                    style={{
-                                      maxHeight: 160,
-                                      overflowY: 'auto',
-                                      whiteSpace: 'pre-wrap',
-                                      wordBreak: 'break-all',
-                                      color: 'var(--semi-color-danger)',
-                                    }}
-                                  >
-                                    {task.last_error}
-                                  </div>
-                                  <TrimAclHint
-                                    error={task.last_error}
-                                    localPath={task.local_path}
-                                    compact
-                                  />
-                                </div>
-                              }
-                            >
-                              <Tag size="small" color="amber" type="light" style={{ cursor: 'pointer' }}>
-                                权限排查
-                              </Tag>
-                            </Popover>
-                          )}
-                          <Text size="small" type="tertiary" className="cs-mono">
-                            · {task.last_sync_at ? formatTimestamp(task.last_sync_at) : '尚未同步'}
-                          </Text>
                         </Space>
                       </div>
                     }
@@ -1122,9 +1027,6 @@ export default function OverviewTab({
               {healthSummary.warnCount > 0 && (
                 <StatusBadge tone="warn" label={`${healthSummary.warnCount} 项需关注`} />
               )}
-              {healthSummary.errorCount === 0 && healthSummary.warnCount === 0 && (
-                <StatusBadge tone="normal" label="运行健康" />
-              )}
               {healthSummary.pendingTotal > 0 && !pendingKinds.size && (
                 <Tag size="small" color="blue" type="light" className="cs-mono">
                   待处理 {healthSummary.pendingTotal}
@@ -1169,36 +1071,7 @@ export default function OverviewTab({
               </div>
             }
           />
-        ) : (
-          <div className="cs-health-cred-bar">
-            <div className="cs-health-cred-main">
-              <IconKey size="small" className="cs-health-cred-icon" />
-              <Text size="small" type="secondary">
-                凭据有效期
-              </Text>
-              <Text
-                size="small"
-                className="cs-mono"
-                strong={!credentialExpiry.isError && Boolean(expiry?.expires_at)}
-                type={credentialExpiry.isError || !expiry?.expires_at ? 'tertiary' : undefined}
-              >
-                {credentialExpiry.isError || !expiry?.expires_at
-                  ? '未知'
-                  : formatTimestamp(expiry.expires_at)}
-              </Text>
-            </div>
-            {Boolean(expiry?.expires_at) && !credentialExpiry.isError && (
-              <Tag
-                size="small"
-                type="light"
-                color={expiry?.auto_refresh ? 'green' : 'amber'}
-                style={{ flexShrink: 0 }}
-              >
-                {expiry?.auto_refresh ? '驱动支持自动刷新' : '需要手动更新'}
-              </Tag>
-            )}
-          </div>
-        )}
+        ) : null}
 
         {health.isError ? (
           <Banner
@@ -1225,7 +1098,7 @@ export default function OverviewTab({
           <ListSkeleton rows={Math.max(2, Math.min(tasks.length || 3, 4))} compact />
         ) : tasks.length === 0 ? null : healthRows.length === 0 ? (
           <Text size="small" type="tertiary" style={{ padding: '4px 2px' }}>
-            暂无任务健康数据
+            暂无需要处理的同步异常
           </Text>
         ) : (
           <List
@@ -1234,7 +1107,6 @@ export default function OverviewTab({
             className="cs-health-list"
             dataSource={healthRows}
             renderItem={({ task, report, meta }) => {
-              const scan = isScanActive(task.status) ? scanProgress.data?.scan_progress?.[task.id] : undefined;
               const hasFailures = report.consecutive_failures > 0;
               const hasPending = typeof report.pending_count === 'number' && report.pending_count > 0;
               return (
@@ -1253,13 +1125,8 @@ export default function OverviewTab({
                           {task.local_path}
                         </Text>
                         <StatusTag label={meta.label} color={meta.color} />
-                        {report.long_time_without_sync && (
-                          <Tag size="small" color="orange" type="light" style={{ flexShrink: 0 }}>
-                            长期未成功
-                          </Tag>
-                        )}
                       </div>
-                      {scan && <TaskScanActivity scan={scan} sampledAt={scanProgress.dataUpdatedAt} />}
+                      <TaskSyncError task={task} />
                       <div className="cs-health-metrics">
                         <span className="cs-health-metric cs-health-metric-time">
                           <span className="cs-health-metric-label">上次成功</span>
@@ -1271,26 +1138,18 @@ export default function OverviewTab({
                             {report.last_success_known ? formatTimestamp(report.last_success_at) : '未知'}
                           </span>
                         </span>
-                        <span className="cs-health-metric cs-health-metric-fail">
-                          <span className="cs-health-metric-label">连续失败</span>
-                          <span
-                            className={`cs-health-metric-value cs-mono${
-                              hasFailures ? ' is-danger' : ' is-muted'
-                            }`}
-                          >
-                            {report.consecutive_failures}
+                        {hasFailures && (
+                          <span className="cs-health-metric cs-health-metric-fail">
+                            <span className="cs-health-metric-label">连续失败</span>
+                            <span className="cs-health-metric-value cs-mono is-danger">{report.consecutive_failures}</span>
                           </span>
-                        </span>
-                        <span className="cs-health-metric cs-health-metric-pending">
-                          <span className="cs-health-metric-label">待处理</span>
-                          <span
-                            className={`cs-health-metric-value cs-mono${
-                              hasPending ? ' is-active' : ' is-muted'
-                            }`}
-                          >
-                            {report.pending_count ?? '未知'}
+                        )}
+                        {hasPending && (
+                          <span className="cs-health-metric cs-health-metric-pending">
+                            <span className="cs-health-metric-label">待处理</span>
+                            <span className="cs-health-metric-value cs-mono is-active">{report.pending_count}</span>
                           </span>
-                        </span>
+                        )}
                       </div>
                     </div>
                   }

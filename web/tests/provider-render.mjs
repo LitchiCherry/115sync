@@ -11,6 +11,7 @@ await writeFile('picker.html',`<!doctype html><meta name="viewport" content="wid
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     const client=new QueryClient();
     import {TaskScanActivity,useTaskScanProgress} from '/src/components/TaskScanActivity.tsx';
+    import Overview from '/src/components/tabs/OverviewTab.tsx';
     import Picker from '/src/components/wizard/ProviderPickerWall.tsx';
     import '/src/styles.css';
     const root=createRoot(document.querySelector('#picker'));
@@ -21,6 +22,15 @@ await writeFile('picker.html',`<!doctype html><meta name="viewport" content="wid
       return scan ? React.createElement(TaskScanActivity,{scan,sampledAt:query.dataUpdatedAt}) : null;
     }
     window.renderComparison=()=>root.render(React.createElement(QueryClientProvider,{client},React.createElement(Comparison)));
+    window.renderOverview=()=>{
+      const noop=()=>{};
+      const makeTask=(id,status)=>({id,status,enabled:true,mode:'mirror_upload',local_path:'/vol/'+id,remote_path:'/NAS/'+id,last_error:status==='error'?'云端超时':''});
+      root.render(React.createElement(QueryClientProvider,{client},React.createElement(Overview,{
+        remote:{id:'115',name:'115 网盘',status:'idle'},tasks:[makeTask('mirror','diffing'),makeTask('failed','error')],
+        stats:null,activeTransfers:[],taskProgress:[],conflictCount:0,pendingLoading:false,
+        onRefreshAll:noop,onOpenReauth:noop,onSwitchTab:noop,onCreateTask:noop,onEditTask:noop,
+      })));
+    };
     draw(null)
   </script>`,{flag:"wx"});
 await server.listen();
@@ -58,6 +68,18 @@ try {
     await page.getByText(/已核验 13 个文件/).waitFor();
     await page.getByText('影视/下一部.mkv', {exact:true}).waitFor();
     await page.screenshot({path:'/tmp/provider-comparison-'+width+'.png',fullPage:true});
+    await page.route('**/api/v1/system/health', route => route.fulfill({json:{data:{tasks:[
+      {task_id:'mirror',status:'diffing',enabled:true,consecutive_failures:0,pending_count:0},
+      {task_id:'failed',status:'error',enabled:true,consecutive_failures:1,pending_count:0},
+    ]}}}));
+    await page.route('**/api/v1/remotes/credential-expiry', route => route.fulfill({json:{data:[]}}));
+    await page.evaluate(()=>window.renderOverview());
+    await page.locator('.cs-overview-task-list').getByText(/等待 115 接口响应/).waitFor();
+    await page.locator('.cs-health-list').getByText('云端超时', {exact:true}).waitFor();
+    assert.equal(await page.locator('.cs-health-list .cs-health-row').count(), 1);
+    assert.equal(await page.locator('.cs-health-list').getByText('/vol/mirror', {exact:true}).count(), 0);
+    assert.equal(await page.getByText(/已核验 13 个文件/).count(), 0);
+    await page.screenshot({path:'/tmp/provider-overview-'+width+'.png',fullPage:true});
     assert.deepEqual(errors,[]);
     await page.close();
   }

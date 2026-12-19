@@ -19,10 +19,20 @@ export function useTaskScanProgress(tasks: SyncTaskItem[]) {
   });
 }
 
+type ScanWait = NonNullable<ScanSideProgress['wait']>;
+
+export function ScanWaitStatus({ wait, sampledAt }: { wait: ScanWait; sampledAt: number }) {
+  const waitingSeconds = Math.max(0, Math.floor((sampledAt - Date.parse(wait.since)) / 1000));
+  const remaining = wait.deadline ? Math.max(0, Math.ceil((Date.parse(wait.deadline) - sampledAt) / 1000)) : null;
+  return (
+    <Text size="small" type={waitingSeconds >= 10 ? 'warning' : 'tertiary'} style={{ display: 'block', overflowWrap: 'anywhere' }}>
+      {wait.reason} · 已等 {waitingSeconds} 秒{remaining === null ? '' : ` · 剩余约 ${remaining} 秒`}
+    </Text>
+  );
+}
+
 function ScanSide({ label, side, sampledAt }: { label: string; side: ScanSideProgress; sampledAt: number }) {
   const wait = side.wait;
-  const waitingSeconds = wait ? Math.max(0, Math.floor((sampledAt - Date.parse(wait.since)) / 1000)) : 0;
-  const remaining = wait?.deadline ? Math.max(0, Math.ceil((Date.parse(wait.deadline) - sampledAt) / 1000)) : null;
   const location = side.directory || '/';
   const item = side.last_name || side.file;
   return (
@@ -40,11 +50,7 @@ function ScanSide({ label, side, sampledAt }: { label: string; side: ScanSidePro
       >
         {location}{item ? ` · ${item}` : ''}
       </Text>
-      {wait && (
-        <Text size="small" type={waitingSeconds >= 10 ? 'warning' : 'tertiary'} style={{ display: 'block', overflowWrap: 'anywhere' }}>
-          {wait.reason} · 已等 {waitingSeconds} 秒{remaining === null ? '' : ` · 剩余约 ${remaining} 秒`}
-        </Text>
-      )}
+      {wait && <ScanWaitStatus wait={wait} sampledAt={sampledAt} />}
     </div>
   );
 }
