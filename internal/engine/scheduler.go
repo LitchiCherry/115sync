@@ -2261,6 +2261,7 @@ func (s *Scheduler) executeTaskRun(
 		committedFromPersisted bool
 	)
 	runLocalScan := func() {
+		defer reportScanDone(runCtx, true)
 		if mirror {
 			run.LocalScanType, run.LocalScanReason = LocalScanFull, "镜像同步需要核对完整目录"
 			localSnap, localReport, localErr = scanLocalRootWithExclusions(scanCtx, localRoot, ignore, nil, provider.HashNone, sizeFilter, spec.NormalizeNFC, true)
@@ -2421,6 +2422,9 @@ func (s *Scheduler) executeTaskRun(
 				remoteIssues = append(remoteIssues, scanIssues...)
 			}
 		}
+		if remoteErr == nil {
+			reportScanDone(runCtx, false)
+		}
 	} else {
 		scanWG.Add(2)
 		go func() {
@@ -2429,6 +2433,11 @@ func (s *Scheduler) executeTaskRun(
 		}()
 		go func() {
 			defer scanWG.Done()
+			defer func() {
+				if remoteErr == nil {
+					reportScanDone(runCtx, false)
+				}
+			}()
 			if mirror {
 				recoverTargetSwaps := retry == nil && spec.Mode == ModeMirrorUpload && !spec.MirrorPending && !spec.RestorePending && !checkingCircuit
 				remoteSnap, remoteIssues, remoteErr = scanRemoteFullBFS(provider.WithFreshMetadata(scanCtx), backend, caps, ignore, spec.Mode == ModeMirrorUpload,

@@ -47,7 +47,7 @@
 
 **系统要求**：fnOS ≥ `1.2.0401`，Intel/AMD（x86）或 ARM64 机型。
 
-1. 打开 [GitHub Releases](https://github.com/chenbin3625/OpenSync-fnOS/releases)，按 NAS 架构下载安装包：
+1. 打开 [GitHub Releases](https://github.com/LitchiCherry/OpenSync-fnOS/releases)，按 NAS 架构下载安装包：
    - Intel / AMD：`115sync-<版本>-x86.fpk`
    - ARM64：`115sync-<版本>-arm.fpk`
 2. 使用 **fnOS 管理员账号** 登录，进入 **应用中心 → 手动安装**，上传 `.fpk` 并完成安装。

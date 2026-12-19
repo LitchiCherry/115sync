@@ -2,7 +2,7 @@
   "schema": 1,
   "repo": "OpenSync-fnOS",
   "provider": "github",
-  "github_repo": "chenbin3625/OpenSync-fnOS",
+  "github_repo": "LitchiCherry/OpenSync-fnOS",
   "branch": "main",
   "tag_prefix": "v",
   "latest": true,

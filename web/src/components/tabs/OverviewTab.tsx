@@ -973,6 +973,9 @@ export default function OverviewTab({
                         {scan?.remote.wait && (
                           <ScanWaitStatus wait={scan.remote.wait} sampledAt={scanProgress.dataUpdatedAt} />
                         )}
+                        {task.status === 'scanning' && scan?.remote.done && !scan.local.done && (
+                          <Text size="small" type="tertiary">云端已扫描完成，等待本地目录</Text>
+                        )}
                         <Space spacing={6} style={{ marginTop: 3 }} wrap>
                           <StatusTag
                             label={getStatusTagMeta(task.status).label}

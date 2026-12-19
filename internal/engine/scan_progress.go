@@ -9,6 +9,8 @@ import (
 )
 
 type ScanSideProgress struct {
+	Done      bool                  `json:"done,omitempty"`
+	UpdatedAt *time.Time            `json:"updated_at,omitempty"`
 	Directory string                `json:"directory"`
 	File      string                `json:"file"`
 	Dirs      int                   `json:"dirs"`
@@ -63,6 +65,8 @@ func reportLocalScanEntry(ctx context.Context, rel string, directory bool) {
 	}
 	progress.mu.Lock()
 	defer progress.mu.Unlock()
+	now := time.Now()
+	progress.Local.UpdatedAt = &now
 	if directory {
 		progress.Local.Dirs++
 		progress.Local.Directory = rel
@@ -81,6 +85,9 @@ func reportRemoteListing(ctx context.Context, dir string, entries []provider.Rem
 	}
 	progress.mu.Lock()
 	defer progress.mu.Unlock()
+	now := time.Now()
+	progress.Remote.UpdatedAt = &now
+	progress.Remote.Done = false
 	progress.Remote.Directory = dir
 	progress.Remote.Listing = listing
 	progress.Remote.Wait = nil
@@ -108,6 +115,9 @@ func remoteListingContext(ctx context.Context, dir string) context.Context {
 	return provider.WithListingProgress(ctx, func(update provider.ListingProgress) {
 		progress.mu.Lock()
 		defer progress.mu.Unlock()
+		now := time.Now()
+		progress.Remote.UpdatedAt = &now
+		progress.Remote.Done = false
 		progress.Remote.Directory = dir
 		progress.Remote.Listing = true
 		progress.Remote.Wait = update.Wait
@@ -135,4 +145,20 @@ func reportComparison(ctx context.Context, step, path string, verified int) {
 	progress.Step = step
 	progress.Checking = path
 	progress.Verified += verified
+}
+
+func reportScanDone(ctx context.Context, local bool) {
+	progress, ok := ctx.Value(scanProgressKey{}).(*scanProgress)
+	if !ok {
+		return
+	}
+	progress.mu.Lock()
+	defer progress.mu.Unlock()
+	side := &progress.Remote
+	if local {
+		side = &progress.Local
+	}
+	side.Done = true
+	side.Listing = false
+	side.Wait = nil
 }

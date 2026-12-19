@@ -817,6 +817,9 @@ func scanRemoteFullBFS(
 
 		var next []bfsRemoteDir
 		for i, cur := range frontier {
+			if err := ctx.Err(); err != nil {
+				return nil, issues, err
+			}
 			filtered, err := normalizeListedItems(cur.rawDir, listed[i], caps, keepExcluded)
 			if err != nil {
 				return nil, issues, err
@@ -828,7 +831,8 @@ func scanRemoteFullBFS(
 					}
 				}
 			} else {
-				resolved, swapIssues, err := recoverRemoteSwaps(ctx, backend, cur.rawDir, cur.logicalDir, filtered, baseline, out, sizeFilter, normalizeNFC)
+				recoveryCtx := remoteListingContext(ctx, cur.rawDir)
+				resolved, swapIssues, err := recoverRemoteSwaps(recoveryCtx, backend, cur.rawDir, cur.logicalDir, filtered, baseline, out, sizeFilter, normalizeNFC)
 				if err != nil {
 					return nil, issues, err
 				}
@@ -943,7 +947,7 @@ func listRemoteDir(ctx context.Context, backend provider.Backend, dir string) ([
 	err := scanRemoteRetry(listCtx, backend, func() error {
 		var err error
 		provider.ReportListingWait(listCtx, "正在请求云端目录", time.Time{})
-		entries, err = backend.List(listCtx, dir)
+		entries, err = listRemoteDirWithWatchdog(listCtx, backend, dir, 2*time.Minute)
 		return err
 	})
 	if err != nil {
@@ -951,6 +955,26 @@ func listRemoteDir(ctx context.Context, backend provider.Backend, dir string) ([
 	}
 	reportRemoteListing(ctx, dir, entries, false)
 	return entries, nil
+}
+
+var errRemoteListingStalled = errors.New("云端目录连续 2 分钟没有返回新分页或完成读取")
+
+func listRemoteDirWithWatchdog(ctx context.Context, backend provider.Backend, dir string, idleTimeout time.Duration) ([]provider.RemoteEntry, error) {
+	listCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	timer := time.AfterFunc(idleTimeout, func() { cancel(errRemoteListingStalled) })
+	defer timer.Stop()
+	listCtx = provider.WithListingProgress(listCtx, func(update provider.ListingProgress) {
+		if update.Page > 0 {
+			timer.Reset(idleTimeout)
+		}
+		provider.ReportListingProgress(ctx, update)
+	})
+	entries, err := backend.List(listCtx, dir)
+	if errors.Is(context.Cause(listCtx), errRemoteListingStalled) {
+		return nil, fmt.Errorf("%w: %w", context.DeadlineExceeded, errRemoteListingStalled)
+	}
+	return entries, err
 }
 
 // listRemoteDirBatch lists all directories in dirs with at most workers

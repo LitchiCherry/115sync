@@ -7,7 +7,7 @@ var (
 	Version    = "0.1.0-dev"
 	Commit     = "local"
 	BuildTime  = "unknown"
-	GitHubRepo = "chenbin3625/OpenSync-fnOS"
+	GitHubRepo = "LitchiCherry/OpenSync-fnOS"
 )
 
 // Options holds runtime server configuration.

@@ -33,13 +33,14 @@ export function ScanWaitStatus({ wait, sampledAt }: { wait: ScanWait; sampledAt:
 
 function ScanSide({ label, side, sampledAt }: { label: string; side: ScanSideProgress; sampledAt: number }) {
   const wait = side.wait;
+  const idle = side.updated_at ? Math.max(0, Math.floor((sampledAt - Date.parse(side.updated_at)) / 1000)) : 0;
   const location = side.directory || '/';
   const item = side.last_name || side.file;
   return (
     <div style={{ minWidth: 0 }}>
       <Text size="small" type="secondary">
         {label} · {side.dirs} 个目录 · {side.files} 个文件
-        {side.page ? ` · ${side.phase}第 ${side.page} 页` : side.listing && !wait ? ' · 等待目录数据' : ''}
+        {side.done ? ' · 扫描完成' : side.page ? ` · ${side.phase}第 ${side.page} 页` : side.listing && !wait ? ' · 等待目录数据' : ''}
       </Text>
       <Text
         size="small"
@@ -51,6 +52,11 @@ function ScanSide({ label, side, sampledAt }: { label: string; side: ScanSidePro
         {location}{item ? ` · ${item}` : ''}
       </Text>
       {wait && <ScanWaitStatus wait={wait} sampledAt={sampledAt} />}
+      {!side.done && !wait && idle >= 15 && (
+        <Text size="small" type="warning" style={{ display: 'block' }}>
+          {idle} 秒无新进度 · 上方为最近读到的路径
+        </Text>
+      )}
     </div>
   );
 }

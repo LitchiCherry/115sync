@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"path"
@@ -383,5 +384,20 @@ func TestScanRemoteFullBFSVerificationBypassesDirCache(t *testing.T) {
 	}
 	if len(snap2) != len(snap1) {
 		t.Fatalf("verification scan entries = %d, want %d", len(snap2), len(snap1))
+	}
+}
+
+type stalledListingBackend struct{ *countingTreeBackend }
+
+func (stalledListingBackend) List(ctx context.Context, _ string) ([]provider.RemoteEntry, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestScanRemoteFullBFSStopsStalledListing(t *testing.T) {
+	backend := stalledListingBackend{}
+	entries, err := listRemoteDirWithWatchdog(t.Context(), backend, "blocked", 20*time.Millisecond)
+	if entries != nil || !errors.Is(err, errRemoteListingStalled) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected stalled listing error, got %v, %v", entries, err)
 	}
 }
