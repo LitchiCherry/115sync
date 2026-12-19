@@ -590,9 +590,6 @@ func (s *Server) handleTestRemote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if testErr != nil {
-		if rem.Driver == string(provider.DriverPan123) {
-			setPan123RetryAfter(w, testErr)
-		}
 		writeData(w, http.StatusOK, map[string]any{
 			"ok":         false,
 			"latency_ms": latency,

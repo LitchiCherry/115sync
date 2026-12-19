@@ -65,7 +65,7 @@ func setupCryptExportFixture(t *testing.T) (*Server, *miniWebDAV, string, []cryp
 		Driver:       "webdav",
 		CryptEnabled: true,
 		Config: map[string]string{
-			"url": davSrv.URL, "vendor": "other", "user": testWebDAVUser, "pass": testWebDAVPass,
+			"url": davSrv.URL, "vendor": "other", "user": testFixtureUser, "pass": testFixturePass,
 		},
 		CryptConfig: map[string]string{
 			"filename_encryption":       "standard",
@@ -252,7 +252,7 @@ func TestCryptExportDecryptsWithUpstreamRclone(t *testing.T) {
 	}
 
 	sections := parseRcloneConf(t, export.Config)
-	obscuredPass, _ := obscure.Obscure(testWebDAVPass)
+	obscuredPass, _ := obscure.Obscure(testFixturePass)
 	sections[export.BaseRemote]["pass"] = obscuredPass
 	storage := provider.GlobalConfigStorage()
 	for name, values := range sections {
