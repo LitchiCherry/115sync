@@ -7,10 +7,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/rclone/rclone/fs"
-	"github.com/rclone/rclone/fs/config/configmap"
-	"github.com/rclone/rclone/fs/hash"
 )
 
 // XunleiOptions carries the settings required to construct the Xunlei Pan client.
@@ -131,42 +127,4 @@ func xunleiOptions(get func(string) string) (XunleiOptions, error) {
 		UploadMinPartSize:     minPartSize,
 		SkipCredentialRefresh: parseBoolFlag(get("skip_credential_refresh")),
 	}, nil
-}
-
-func newXunleiFs(ctx context.Context, name, root string, m configmap.Mapper) (fs.Fs, error) {
-	openers := globalStorageRouter.openersFor(name)
-	opener := openers.xunlei
-	if opener == nil {
-		opener = GetXunleiOpener()
-	}
-	if opener == nil {
-		return nil, errors.New("xunlei backend opener is not registered: call provider.RegisterXunleiOpener first")
-	}
-	get := func(key string) string {
-		value, _ := m.Get(key)
-		return value
-	}
-	opts, err := xunleiOptions(get)
-	if err != nil {
-		return nil, err
-	}
-	opts.Pacer = openers.pacer
-	ci := fs.GetConfig(ctx)
-	if ci != nil {
-		if opts.ProxyURL == "" {
-			opts.ProxyURL = ci.HTTPProxy
-		}
-		opts.InsecureSkipVerify = opts.InsecureSkipVerify || ci.InsecureSkipVerify
-	}
-	opts.OnCredentialUpdate = func(changes map[string]string) error {
-		for key, value := range changes {
-			m.Set(key, value)
-		}
-		return nil
-	}
-	backend, err := opener(ctx, opts)
-	if err != nil {
-		return nil, err
-	}
-	return wrapBackendAsFs(ctx, DriverXunlei, name, root, backend, hash.NewHashSet())
 }

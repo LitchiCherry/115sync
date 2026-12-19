@@ -108,10 +108,6 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "INVALID_TASK", "远端路径为空或包含不支持的目录段")
 			return
 		}
-		if err := s.validateTaskSMBRoot(r.Context(), existing.RemoteID, rp); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_TASK", err.Error())
-			return
-		}
 		existing.RemotePath = rp
 	}
 	if req.Mode != nil {

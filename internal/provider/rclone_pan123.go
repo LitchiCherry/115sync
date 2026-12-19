@@ -7,13 +7,11 @@ import (
 	"io"
 	"net/http"
 	"path"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/rclone/rclone/fs"
-	"github.com/rclone/rclone/fs/config/configmap"
 	"github.com/rclone/rclone/fs/hash"
 )
 
@@ -100,158 +98,6 @@ var (
 	_ fs.Object     = (*pan123Object)(nil)
 	_ fs.IDer       = (*pan123Object)(nil)
 )
-
-func newPan123Fs(ctx context.Context, name, root string, m configmap.Mapper) (fs.Fs, error) {
-	openers := globalStorageRouter.openersFor(name)
-	opener := openers.pan123
-	if opener == nil {
-		opener = GetPan123Opener()
-	}
-	if opener == nil {
-		return nil, errors.New("pan123 backend opener is not registered: call provider.RegisterPan123Opener first")
-	}
-
-	protocol, _ := m.Get("protocol")
-	clientID, _ := m.Get("client_id")
-	clientSecret, _ := m.Get("client_secret")
-	accessToken, _ := m.Get("access_token")
-	tokenExpStr, _ := m.Get("token_expires_at")
-	useDirectLinkStr, _ := m.Get("use_direct_link")
-	directLinkKey, _ := m.Get("direct_link_key")
-	directLinkTTLStr, _ := m.Get("direct_link_ttl")
-
-	username, _ := m.Get("web_user")
-	if strings.TrimSpace(username) == "" {
-		username, _ = m.Get("web_username")
-	}
-	if strings.TrimSpace(username) == "" {
-		username, _ = m.Get("username")
-	}
-	password, _ := m.Get("web_password")
-	if password == "" {
-		password, _ = m.Get("password")
-	}
-	platform, _ := m.Get("platform")
-
-	rootFolderID, _ := m.Get("root_folder_id")
-	userAgent, _ := m.Get("user_agent")
-	proxyURL, _ := m.Get("proxy_url")
-	qpsStr, _ := m.Get("rate_limit_qps")
-	concStr, _ := m.Get("upload_concurrency")
-	insecureStr, _ := m.Get("insecure_skip_verify")
-
-	openAPIBaseURL, _ := m.Get("open_api_base_url")
-	webLoginURL, _ := m.Get("web_login_url")
-	webAPIURL, _ := m.Get("web_api_url")
-	webOrigin, _ := m.Get("web_origin")
-
-	ci := fs.GetConfig(ctx)
-	if strings.TrimSpace(proxyURL) == "" && ci != nil && ci.HTTPProxy != "" {
-		proxyURL = ci.HTTPProxy
-	}
-	insecure := parseBoolFlag(insecureStr) || (ci != nil && ci.InsecureSkipVerify)
-
-	var tokenExpiresAt time.Time
-	if rawExp := strings.TrimSpace(tokenExpStr); rawExp != "" {
-		if parsed, err := time.Parse(time.RFC3339Nano, rawExp); err == nil {
-			tokenExpiresAt = parsed.UTC()
-		} else if parsed, err := time.Parse(time.RFC3339, rawExp); err == nil {
-			tokenExpiresAt = parsed.UTC()
-		}
-	}
-
-	var directLinkTTL int
-	if rawTTL := strings.TrimSpace(directLinkTTLStr); rawTTL != "" {
-		if parsed, err := strconv.Atoi(rawTTL); err == nil && parsed > 0 {
-			directLinkTTL = parsed
-		}
-	}
-
-	var qps float64
-	if strings.TrimSpace(qpsStr) != "" {
-		if parsed, err := strconv.ParseFloat(strings.TrimSpace(qpsStr), 64); err == nil && parsed > 0 {
-			qps = parsed
-		}
-	}
-	if openers.pan123Pacer != nil {
-		qps = openers.pan123Pacer.BaseQPS()
-	}
-
-	var uploadConc int
-	if strings.TrimSpace(concStr) != "" {
-		if parsed, err := strconv.Atoi(strings.TrimSpace(concStr)); err == nil && parsed > 0 {
-			uploadConc = parsed
-		}
-	}
-
-	httpClient, err := NewHTTPClient(proxyURL, insecure, 60*time.Second)
-	if err != nil {
-		return nil, fmt.Errorf("configure pan123 http client: %w", err)
-	}
-
-	opts := Pan123Options{
-		Protocol:           strings.TrimSpace(protocol),
-		ClientID:           strings.TrimSpace(clientID),
-		ClientSecret:       strings.TrimSpace(clientSecret),
-		AccessToken:        strings.TrimSpace(accessToken),
-		TokenExpiresAt:     tokenExpiresAt,
-		UseDirectLink:      parseBoolFlag(useDirectLinkStr),
-		DirectLinkKey:      strings.TrimSpace(directLinkKey),
-		DirectLinkTTL:      directLinkTTL,
-		Username:           strings.TrimSpace(username),
-		Password:           password,
-		Platform:           strings.TrimSpace(platform),
-		RootFolderID:       strings.TrimSpace(rootFolderID),
-		UserAgent:          strings.TrimSpace(userAgent),
-		HTTPClient:         httpClient,
-		ProxyURL:           proxyURL,
-		InsecureSkipVerify: insecure,
-		RateLimitQPS:       qps,
-		Pacer:              openers.pan123Pacer,
-		UploadConcurrency:  uploadConc,
-		OpenAPIBaseURL:     strings.TrimSpace(openAPIBaseURL),
-		WebLoginURL:        strings.TrimSpace(webLoginURL),
-		WebAPIURL:          strings.TrimSpace(webAPIURL),
-		WebOrigin:          strings.TrimSpace(webOrigin),
-		OnTokenUpdate: func(tok string, exp time.Time) {
-			// Persist refreshed tokens through rclone configmap -> SQLiteConfigStorage.
-			m.Set("access_token", tok)
-			if !exp.IsZero() {
-				m.Set("token_expires_at", exp.UTC().Format(time.RFC3339))
-			} else {
-				m.Set("token_expires_at", "")
-			}
-		},
-	}
-
-	backend, err := opener(ctx, opts)
-	if err != nil {
-		return nil, fmt.Errorf("open pan123 backend: %w", err)
-	}
-
-	normRoot := normalizeRemotePath(root)
-	pf := &pan123Fs{
-		name:    name,
-		root:    normRoot,
-		backend: backend,
-	}
-	pf.features = (&fs.Features{
-		CanHaveEmptyDirectories: true,
-	}).Fill(ctx, pf)
-
-	// Per rclone contract (used by crypt.NewFs when probing a path), if root points to an
-	// existing file, move root to its parent directory and return fs.ErrorIsFile.
-	if normRoot != "" {
-		entry, statErr := backend.Stat(ctx, normRoot)
-		if statErr == nil && !entry.IsDir {
-			parent, _ := splitRemoteParentBase(normRoot)
-			pf.root = parent
-			return pf, fs.ErrorIsFile
-		}
-	}
-
-	return pf, nil
-}
 
 func (f *pan123Fs) Name() string {
 	return f.name

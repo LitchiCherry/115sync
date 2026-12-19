@@ -2,15 +2,10 @@ package provider
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/rclone/rclone/fs"
-	"github.com/rclone/rclone/fs/config/configmap"
-	"github.com/rclone/rclone/fs/hash"
 )
 
 // GuangYaPanOptions carries the settings required to construct the GuangYaPan client.
@@ -80,40 +75,4 @@ func guangYaPanOptions(get func(string) string) GuangYaPanOptions {
 		UploadConcurrency:     parsePositiveInt(get("upload_concurrency")),
 		SkipCredentialRefresh: parseBoolFlag(get("skip_credential_refresh")),
 	}
-}
-
-func newGuangYaPanFs(ctx context.Context, name, root string, m configmap.Mapper) (fs.Fs, error) {
-	openers := globalStorageRouter.openersFor(name)
-	opener := openers.guangyapan
-	if opener == nil {
-		opener = GetGuangYaPanOpener()
-	}
-	if opener == nil {
-		return nil, errors.New("guangyapan backend opener is not registered: call provider.RegisterGuangYaPanOpener first")
-	}
-	get := func(key string) string {
-		value, _ := m.Get(key)
-		return strings.TrimSpace(value)
-	}
-	opts := guangYaPanOptions(get)
-	opts.Pacer = openers.pacer
-	ci := fs.GetConfig(ctx)
-	opts.Pacer = openers.pacer
-	if ci != nil {
-		if opts.ProxyURL == "" {
-			opts.ProxyURL = ci.HTTPProxy
-		}
-		opts.InsecureSkipVerify = opts.InsecureSkipVerify || ci.InsecureSkipVerify
-	}
-	opts.OnCredentialUpdate = func(changes map[string]string) error {
-		for key, value := range changes {
-			m.Set(key, value)
-		}
-		return nil
-	}
-	backend, err := opener(ctx, opts)
-	if err != nil {
-		return nil, err
-	}
-	return wrapBackendAsFs(ctx, DriverGuangYaPan, name, root, backend, hash.NewHashSet())
 }

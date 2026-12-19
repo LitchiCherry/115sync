@@ -7,10 +7,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/rclone/rclone/fs"
-	"github.com/rclone/rclone/fs/config/configmap"
-	"github.com/rclone/rclone/fs/hash"
 )
 
 type WopanOptions struct {
@@ -75,35 +71,6 @@ func wopanOptions(get func(string) string) WopanOptions {
 
 func (opts WopanOptions) token() OAuthToken {
 	return OAuthToken{AccessToken: opts.AccessToken, RefreshToken: opts.RefreshToken, Expiry: opts.TokenExpiresAt}
-}
-
-func newWopanFs(ctx context.Context, name, root string, m configmap.Mapper) (fs.Fs, error) {
-	openers := globalStorageRouter.openersFor(name)
-	opener, err := resolveWopanOpener(openers.wopan)
-	if err != nil {
-		return nil, err
-	}
-	opts := wopanOptions(func(key string) string { v, _ := m.Get(key); return v })
-	opts.Pacer = openers.pacer
-	ci := fs.GetConfig(ctx)
-	if opts.ProxyURL == "" {
-		opts.ProxyURL = ci.HTTPProxy
-	}
-	opts.InsecureSkipVerify = opts.InsecureSkipVerify || ci.InsecureSkipVerify
-	opts.Session = openers.wopanSession
-	if opts.Session == nil {
-		opts.Session = NewWopanSession(opts.token(), func(changes map[string]string) error {
-			for key, value := range changes {
-				m.Set(key, value)
-			}
-			return nil
-		})
-	}
-	backend, err := opener(ctx, opts)
-	if err != nil {
-		return nil, err
-	}
-	return wrapBackendAsFs(ctx, DriverWopan, name, root, backend, hash.Set(0))
 }
 
 func (f *Factory) openDirectWopan(ctx context.Context, spec RemoteSpec, proxyURL string, insecure bool, root string, pacer *AdaptivePacer) (Backend, error) {

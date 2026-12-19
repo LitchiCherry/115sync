@@ -1005,10 +1005,6 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "INVALID_REMOTE_PATH", "远端路径包含不支持的路径分隔符或目录段")
 		return
 	}
-	if err := s.validateTaskSMBRoot(r.Context(), req.RemoteID, req.RemotePath); err != nil {
-		writeError(w, http.StatusBadRequest, "INVALID_REMOTE_PATH", err.Error())
-		return
-	}
 	if err := s.validateTaskCompression(r.Context(), req.RemoteID, req.CompressionEnabled); err != nil {
 		writeError(w, http.StatusBadRequest, "COMPRESSION_UNSUPPORTED", err.Error())
 		return

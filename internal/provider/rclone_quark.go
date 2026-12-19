@@ -7,14 +7,11 @@ import (
 	"io"
 	"net/http"
 	"path"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/rclone/rclone/backend/overview"
 	"github.com/rclone/rclone/fs"
-	"github.com/rclone/rclone/fs/config/configmap"
 	"github.com/rclone/rclone/fs/hash"
 )
 
@@ -59,57 +56,6 @@ func GetQuarkOpener() QuarkOpener {
 	return fn
 }
 
-func registerQuarkFamilyFs(driverName, description, cookieHelp, baseURLHelp string) {
-	fs.Register(&fs.RegInfo{
-		Name:        driverName,
-		Description: description,
-		NewFs:       newQuarkFsFor(driverName),
-		Overview:    &overview.BackendConfig{},
-		Options: []fs.Option{
-			{
-				Name:     "provider",
-				Help:     "Cloud drive provider flavor: quark or uc.",
-				Advanced: true,
-			},
-			{
-				Name:      "cookie",
-				Help:      cookieHelp,
-				Sensitive: true,
-			},
-			{
-				Name:     "root_folder_id",
-				Help:     "Root folder FID (optional, defaults to 0).",
-				Advanced: true,
-			},
-			{
-				Name:     "base_url",
-				Help:     baseURLHelp,
-				Advanced: true,
-			},
-			{
-				Name:     "user_agent",
-				Help:     "Override User-Agent header.",
-				Advanced: true,
-			},
-			{
-				Name:     "rate_limit_qps",
-				Help:     "API rate limit in requests per second.",
-				Advanced: true,
-			},
-			{
-				Name:     "proxy_url",
-				Help:     "Per-remote HTTP/HTTPS/SOCKS5 proxy URL or 'direct'.",
-				Advanced: true,
-			},
-			{
-				Name:     "insecure_skip_verify",
-				Help:     "Skip TLS certificate verification if set to true.",
-				Advanced: true,
-			},
-		},
-	})
-}
-
 type quarkFs struct {
 	driverName string
 	name       string
@@ -132,100 +78,6 @@ var (
 	_ fs.Object     = (*quarkObject)(nil)
 	_ fs.IDer       = (*quarkObject)(nil)
 )
-
-func newQuarkFsFor(defaultProvider string) func(ctx context.Context, name, root string, m configmap.Mapper) (fs.Fs, error) {
-	return func(ctx context.Context, name, root string, m configmap.Mapper) (fs.Fs, error) {
-		openers := globalStorageRouter.openersFor(name)
-		opener := openers.quark
-		if opener == nil {
-			opener = GetQuarkOpener()
-		}
-		if opener == nil {
-			return nil, errors.New("quark backend opener is not registered: call provider.RegisterQuarkOpener first")
-		}
-
-		providerName, _ := m.Get("provider")
-		providerName = strings.ToLower(strings.TrimSpace(providerName))
-		if providerName == "" {
-			providerName = defaultProvider
-		}
-		if providerName == "" {
-			providerName = string(DriverQuark)
-		}
-
-		cookie, _ := m.Get("cookie")
-		rootFolderID, _ := m.Get("root_folder_id")
-		baseURL, _ := m.Get("base_url")
-		userAgent, _ := m.Get("user_agent")
-		proxyURL, _ := m.Get("proxy_url")
-		qpsStr, _ := m.Get("rate_limit_qps")
-		insecureStr, _ := m.Get("insecure_skip_verify")
-
-		ci := fs.GetConfig(ctx)
-		if strings.TrimSpace(proxyURL) == "" && ci != nil && ci.HTTPProxy != "" {
-			proxyURL = ci.HTTPProxy
-		}
-		insecure := parseBoolFlag(insecureStr) || (ci != nil && ci.InsecureSkipVerify)
-
-		var qps float64
-		if strings.TrimSpace(qpsStr) != "" {
-			if parsed, err := strconv.ParseFloat(strings.TrimSpace(qpsStr), 64); err == nil && parsed > 0 {
-				qps = parsed
-			}
-		}
-
-		httpClient, err := NewHTTPClient(proxyURL, insecure, 0)
-		if err != nil {
-			return nil, fmt.Errorf("configure %s http client: %w", providerName, err)
-		}
-
-		opts := QuarkOptions{
-			Provider:           providerName,
-			BaseURL:            strings.TrimSpace(baseURL),
-			RootFolderID:       strings.TrimSpace(rootFolderID),
-			Cookie:             cookie,
-			UserAgent:          strings.TrimSpace(userAgent),
-			HTTPClient:         httpClient,
-			ProxyURL:           proxyURL,
-			InsecureSkipVerify: insecure,
-			RateLimitQPS:       qps,
-			Pacer:              openers.pacer,
-			OnCookieUpdate: func(newCookie string) {
-				// Persist rotated __puus session cookies through rclone configmap -> SQLiteConfigStorage.
-				m.Set("cookie", newCookie)
-			},
-		}
-
-		backend, err := opener(ctx, opts)
-		if err != nil {
-			return nil, fmt.Errorf("open %s backend: %w", providerName, err)
-		}
-
-		normRoot := normalizeRemotePath(root)
-		qf := &quarkFs{
-			driverName: providerName,
-			name:       name,
-			root:       normRoot,
-			backend:    backend,
-		}
-		qf.features = (&fs.Features{
-			CanHaveEmptyDirectories: true,
-		}).Fill(ctx, qf)
-
-		// Per rclone contract (used by crypt.NewFs when probing a path), if root points to an
-		// existing file, move root to its parent directory and return fs.ErrorIsFile.
-		if normRoot != "" {
-			entry, statErr := backend.Stat(ctx, normRoot)
-			if statErr == nil && !entry.IsDir {
-				parent, _ := splitRemoteParentBase(normRoot)
-				qf.root = parent
-				return qf, fs.ErrorIsFile
-			}
-		}
-
-		return qf, nil
-	}
-}
 
 func (f *quarkFs) Name() string {
 	return f.name

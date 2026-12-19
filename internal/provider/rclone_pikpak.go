@@ -11,10 +11,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/rclone/rclone/fs"
-	"github.com/rclone/rclone/fs/config/configmap"
-	"github.com/rclone/rclone/fs/hash"
 )
 
 const (
@@ -528,47 +524,4 @@ func (f *Factory) openDirectPikPak(
 		return &rootScopedBackend{inner: backend, root: remoteRoot, pacer: pacer}, nil
 	}
 	return backend, nil
-}
-
-func newPikPakFs(ctx context.Context, name, root string, m configmap.Mapper) (fs.Fs, error) {
-	openers := globalStorageRouter.openersFor(name)
-	opener, err := resolvePikPakOpener(openers.pikpak)
-	if err != nil {
-		return nil, err
-	}
-	get := func(key string) string {
-		value, _ := m.Get(key)
-		return value
-	}
-	opts := pikPakOptionsFromConfig(get)
-	opts.Pacer = openers.pacer
-	ci := fs.GetConfig(ctx)
-	if opts.ProxyURL == "" {
-		opts.ProxyURL = ci.HTTPProxy
-	}
-	opts.InsecureSkipVerify = opts.InsecureSkipVerify || ci.InsecureSkipVerify
-	opts.Session = openers.pikpakSession
-	if opts.Session == nil {
-		deviceID := opts.DeviceID
-		if deviceID == "" {
-			deviceID = NewPikPakDeviceID(opts.Username)
-		}
-		opts.Session = NewPikPakSession(PikPakToken{
-			OAuthToken: OAuthToken{
-				AccessToken:  opts.AccessToken,
-				RefreshToken: opts.RefreshToken,
-				Expiry:       opts.TokenExpiresAt,
-			},
-		}, deviceID, func(changes map[string]string) error {
-			for key, value := range changes {
-				m.Set(key, value)
-			}
-			return nil
-		})
-	}
-	backend, err := opener(ctx, opts)
-	if err != nil {
-		return nil, err
-	}
-	return wrapBackendAsFs(ctx, DriverPikPak, name, root, backend, hash.Set(hash.MD5))
 }

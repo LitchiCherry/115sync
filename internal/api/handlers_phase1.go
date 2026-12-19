@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"path"
 	"sort"
 	"strconv"
 	"strings"
@@ -121,86 +120,6 @@ func (s *Server) openRemoteBackendWithProxyOptions(
 	})
 }
 
-func (s *Server) validateSMBTaskRoot(ctx context.Context, rem store.Remote, remotePath string) error {
-	if rem.Driver != string(provider.DriverSMB) {
-		return nil
-	}
-	clean := strings.Trim(strings.TrimSpace(remotePath), "/")
-	if clean == "" {
-		return errors.New("SMB 任务根必须包含共享名称，请从顶层共享列表中选择")
-	}
-	share := strings.SplitN(clean, "/", 2)[0]
-	proxyURL, _, err := s.remoteProxySnapshot(ctx, rem)
-	if err != nil {
-		return err
-	}
-	probe := withoutCrypt(rem)
-	backend, err := s.openRemoteBackendWithProxyOptions(ctx, probe, "", &proxyURL, false, false, "", 0)
-	if err != nil {
-		return fmt.Errorf("SMB 共享校验失败: %w", err)
-	}
-	defer backend.Close()
-	entries, err := backend.List(ctx, "")
-	if err != nil {
-		return fmt.Errorf("SMB 共享校验失败: %w", err)
-	}
-	for _, entry := range entries {
-		if entry.IsDir && strings.EqualFold(strings.TrimSpace(entry.Name), share) {
-			return nil
-		}
-	}
-	return fmt.Errorf("SMB 共享 %q 不可用，请从顶层共享列表中选择", share)
-}
-
-func withoutCrypt(rem store.Remote) store.Remote {
-	rem.CryptEnabled = false
-	rem.CryptConfig = nil
-	return rem
-}
-
-// validateTaskSMBRoot rejects task roots that do not name an existing SMB
-// share. Non-SMB remotes and missing remotes are left to the normal task path.
-func (s *Server) validateTaskSMBRoot(ctx context.Context, remoteID, remotePath string) error {
-	rem, err := s.store.GetRemote(ctx, s.cipher, strings.TrimSpace(remoteID))
-	if isNotFound(err) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("读取网盘配置失败: %w", err)
-	}
-	if rem.Driver != string(provider.DriverSMB) {
-		return nil
-	}
-	if !provider.ValidSMBTaskRoot(remotePath) {
-		return errors.New("SMB 任务根必须包含共享名称，请从顶层共享列表中选择")
-	}
-	probeCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	return s.validateSMBTaskRoot(probeCtx, rem, remotePath)
-}
-
-func (s *Server) openSMBBrowseBackend(
-	ctx context.Context,
-	rem store.Remote,
-	browsePath string,
-	resolvedProxyURL *string,
-) (provider.Backend, string, bool, error) {
-	if rem.Driver != string(provider.DriverSMB) || !rem.CryptEnabled {
-		backend, err := s.openRemoteBackendWithProxy(ctx, rem, "", resolvedProxyURL)
-		return backend, browsePath, false, err
-	}
-	clean := strings.Trim(strings.TrimSpace(browsePath), "/")
-	if clean == "" {
-		probe := withoutCrypt(rem)
-		backend, err := s.openRemoteBackendWithProxy(ctx, probe, "", resolvedProxyURL)
-		return backend, "", true, err
-	}
-	backend, err := s.openRemoteBackendWithProxy(ctx, rem, clean, resolvedProxyURL)
-	return backend, "", true, err
-}
-
-// effectiveS3Provider resolves the provider that preset defaults should be
-// based on, including the implicit AWS/Other selection for blank providers.
 func (s *Server) handleUpdateRemote(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var req struct {
@@ -635,14 +554,14 @@ func (s *Server) handleBrowseRemote(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
 
-	backend, backendPath, smbCryptRoot, err := s.openSMBBrowseBackend(ctx, rem, browsePath, &proxyURL)
+	backend, err := s.openRemoteBackendWithProxy(ctx, rem, "", &proxyURL)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BACKEND_OPEN_FAILED", err.Error())
 		return
 	}
 	defer backend.Close()
 
-	entries, err := backend.List(ctx, backendPath)
+	entries, err := backend.List(ctx, browsePath)
 	if err != nil {
 		if errors.Is(err, provider.ErrAuthExpired) {
 			if updateErr := s.store.UpdateRemoteStatusIfCurrent(r.Context(), rem, inheritedProxy, "auth_expired", err.Error()); errors.Is(updateErr, store.ErrConflict) {
@@ -677,9 +596,6 @@ func (s *Server) handleBrowseRemote(w http.ResponseWriter, r *http.Request) {
 			mt = e.ModTime.UTC().Format(time.RFC3339)
 		}
 		relPath := e.RelPath
-		if smbCryptRoot && strings.TrimSpace(browsePath) != "" {
-			relPath = path.Join(strings.Trim(browsePath, "/"), relPath)
-		}
 		out = append(out, browseEntry{
 			Name:    e.Name,
 			RelPath: relPath,
