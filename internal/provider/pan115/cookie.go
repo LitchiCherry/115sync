@@ -151,7 +151,14 @@ func (c *Client) cookiePageLocked(ctx context.Context, cid string, limit, offset
 func (c *Client) scanRequest(ctx context.Context, endpoint string, query url.Values, out any) error {
 	return c.scanRequestData(ctx, endpoint, query, false, out)
 }
-func (c *Client) scanRequestData(ctx context.Context, endpoint string, query url.Values, extract bool, out any) (result error) {
+func (c *Client) scanRequestData(ctx context.Context, endpoint string, query url.Values, extract bool, out any) error {
+	_, err := c.cookieJSON(ctx, http.MethodGet, endpoint, query, nil, extract, out)
+	return err
+}
+
+// Serialize Cookie control calls, including list, event, mutation and transfer
+// initialization. Payload streams and OSS transfers never hold this lock.
+func (c *Client) withAccount(ctx context.Context, do func() error) (result error) {
 	gate := c.accountGate()
 	gate.mu.Lock()
 	defer gate.mu.Unlock()
@@ -179,21 +186,21 @@ func (c *Client) scanRequestData(ctx context.Context, endpoint string, query url
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	_, err := c.cookieJSON(ctx, http.MethodGet, endpoint, query, nil, extract, out)
+	err := do()
 	gate.next = time.Now().Add(2 * time.Second)
 	if err != nil {
 		var apiErr *apiError
 		if errors.Is(err, errCookieEnvelope) {
 			gate.blockedUntil = time.Now().Add(30 * time.Minute)
-			return fmt.Errorf("%w: 115 目录响应异常，暂停扫描 30 分钟: %v", provider.ErrRecoveryRequired, err)
+			return fmt.Errorf("%w: 115 接口响应异常，暂停请求 30 分钟: %v", provider.ErrRecoveryRequired, err)
 		}
 		if errors.As(err, &apiErr) && (apiErr.HTTPStatus == 405 || apiErr.HTTPStatus == 403 || apiErr.Code == 405 || apiErr.Code == 403) {
 			gate.blockedUntil = time.Now().Add(max(30*time.Minute, apiErr.RetryAfter))
-			return fmt.Errorf("%w: 115 Cookie 目录接口拒绝请求，账号暂停扫描至少 30 分钟 (cid=%s): %v", provider.ErrRecoveryRequired, query.Get("cid"), err)
+			return fmt.Errorf("%w: 115 Cookie 接口拒绝请求，账号暂停至少 30 分钟: %v", provider.ErrRecoveryRequired, err)
 		}
 		if errors.Is(err, provider.ErrRateLimited) {
 			gate.blockedUntil = time.Now().Add(max(30*time.Minute, provider.RateLimitRetryAfter(err)))
-			return fmt.Errorf("%w: 115 账号目录请求限流: %v", provider.ErrRecoveryRequired, err)
+			return fmt.Errorf("%w: 115 账号请求限流: %v", provider.ErrRecoveryRequired, err)
 		}
 		return err
 	}
@@ -344,6 +351,15 @@ func decodeCookieDownload(encoded string, key m115.Key) (data []byte, err error)
 
 // cookieJSON checks the Cookie API envelope before decoding response fields.
 func (c *Client) cookieJSON(ctx context.Context, method, endpoint string, query, form url.Values, extractData bool, out any) (http.Header, error) {
+	var headers http.Header
+	err := c.withAccount(ctx, func() error {
+		var e error
+		headers, e = c.cookieJSONLocked(ctx, method, endpoint, query, form, extractData, out)
+		return e
+	})
+	return headers, err
+}
+func (c *Client) cookieJSONLocked(ctx context.Context, method, endpoint string, query, form url.Values, extractData bool, out any) (http.Header, error) {
 	var body io.Reader
 	if form != nil {
 		body = strings.NewReader(form.Encode())

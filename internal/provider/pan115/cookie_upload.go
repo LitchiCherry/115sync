@@ -43,6 +43,15 @@ func (c *Client) cookieUploadInfo(ctx context.Context, size int64) (*cookieUploa
 }
 
 func (c *Client) cookieUploadInit(ctx context.Context, account *cookieUploadAccount, parentID, name string, size int64, sha1Upper, signKey, signValue string) (*uploadInitData, error) {
+	var out *uploadInitData
+	err := c.withAccount(ctx, func() error {
+		var e error
+		out, e = c.cookieUploadInitLocked(ctx, account, parentID, name, size, sha1Upper, signKey, signValue)
+		return e
+	})
+	return out, err
+}
+func (c *Client) cookieUploadInitLocked(ctx context.Context, account *cookieUploadAccount, parentID, name string, size int64, sha1Upper, signKey, signValue string) (*uploadInitData, error) {
 	// 115's Cookie upload protocol signs the file and account metadata and
 	// exchanges encrypted form data before returning the OSS target.
 	const md5Salt = "Qclm8MGWUv59TnrR0XPg"
@@ -127,6 +136,15 @@ func (c *Client) decodeCookieUploadInit(raw []byte, headers http.Header, cipher 
 }
 
 func (c *Client) cookieOSSCredentials(ctx context.Context) (ossCredentials, error) {
+	var out ossCredentials
+	err := c.withAccount(ctx, func() error {
+		var e error
+		out, e = c.cookieOSSCredentialsLocked(ctx)
+		return e
+	})
+	return out, err
+}
+func (c *Client) cookieOSSCredentialsLocked(ctx context.Context) (ossCredentials, error) {
 	raw, headers, err := c.cookieRequest(ctx, http.MethodGet, cookieUploadAPI+"/3.0/gettoken.php", nil, nil)
 	if err != nil {
 		return ossCredentials{}, err

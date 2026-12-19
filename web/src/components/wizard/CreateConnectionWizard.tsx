@@ -4740,7 +4740,9 @@ export default function CreateConnectionWizard({
   const [rawIgnoreText, setRawIgnoreText] = useState('');
   const [massDeleteThresholdPct, setMassDeleteThresholdPct] = useState(50);
   const [deleteGuardDisabled, setDeleteGuardDisabled] = useState(false);
-  const defaultPollingIntervalSec = nutstore
+  const lifePolling = driver === 'pan115' && authState.p115Tab === 'cookie'
+    && !mirrorMode && syncMode !== 'upload_only' && !cryptEnabled && !compressionEnabled;
+  const defaultPollingIntervalSec = lifePolling ? 300 : nutstore
     ? 3600
     : defaultConnectionPollingIntervalSec(driver, cryptEnabled);
   const [customPollingIntervalSec, setCustomPollingIntervalSec] = useState<number>();

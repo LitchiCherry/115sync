@@ -1,12 +1,14 @@
 package pan115
 
 import (
+	"errors"
 	"fmt"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/provider"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestPan115LifeAnchor(t *testing.T) {
@@ -94,5 +96,28 @@ func TestPan115WideTree(t *testing.T) {
 	}
 	if count.Load() != 4 {
 		t.Fatal(count.Load())
+	}
+}
+
+func TestPan115LifeCooldownAcrossOperations(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Retry-After", "3600")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+	c := newCookieTestClient(t, srv.URL)
+	c.cookie = "UID=876_A; CID=x; SEID=y"
+	if _, _, _, err := c.Life115(t.Context(), ""); !errors.Is(err, provider.ErrRecoveryRequired) {
+		t.Fatal(err)
+	}
+	b := newCookieTestClient(t, srv.URL)
+	b.cookie = "UID=876_B; CID=y; SEID=z"
+	if _, err := b.cookieJSON(t.Context(), http.MethodPost, cookieWebAPI+"/files/move", nil, nil, false, nil); !errors.Is(err, provider.ErrRecoveryRequired) {
+		t.Fatal(err)
+	}
+	if calls.Load() != 1 || time.Until(b.accountGate().blockedUntil) < 59*time.Minute {
+		t.Fatal("failed to block second client")
 	}
 }

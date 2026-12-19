@@ -97,7 +97,7 @@ export default function ProviderPickerWall({
         <div role="note" style={{ padding: '12px 16px', borderRadius: 14, background: 'var(--semi-color-fill-0)' }}>
           <Text strong>Cookie 目录扫描</Text>
           <div style={{ marginTop: 4 }}>
-            <Text type="secondary" size="small">批量读取目录和文件。同一账号每次请求结束后至少等待 2 秒，遇到限流暂停至少 30 分钟。</Text>
+            <Text type="secondary" size="small">普通双向和下载任务首次全量扫描，之后按生活事件复查目录。复制、还原等操作可能需要全量核对。同一账号接口请求至少间隔 2 秒，限流后暂停至少 30 分钟。</Text>
           </div>
         </div>
       )}
