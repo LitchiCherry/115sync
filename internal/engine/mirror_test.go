@@ -420,34 +420,19 @@ func TestMirrorUploadRecoversKnownRemoteSwap(t *testing.T) {
 	}
 }
 
-type mirrorDuplicateListingBackend struct {
-	*mockBackend
-}
-
-func (b *mirrorDuplicateListingBackend) List(ctx context.Context, rel string) ([]provider.RemoteEntry, error) {
-	entries, err := b.mockBackend.List(ctx, rel)
-	if err == nil && rel == "library" {
-		for _, entry := range entries {
-			if entry.Name == "ambiguous.nfo" {
-				duplicate := entry
-				duplicate.RemoteID = "other-id"
-				return append(entries, duplicate), nil
-			}
-		}
-	}
-	return entries, err
-}
-
 func TestMirrorQuarantinesDuplicateAndDownloadsOtherPaths(t *testing.T) {
 	root := t.TempDir()
 	writeLocalFile(t, root, "library/ambiguous.nfo", "keep")
 	base := newMockBackend(provider.Capabilities{HasFileID: true, PreferredHash: provider.HashMD5})
 	base.seedFile("library/ambiguous.nfo", []byte("ambiguous"), time.Now())
 	base.seedFile("library/normal.nfo", []byte("download"), time.Now())
+	base.extraListItems["library"] = []provider.RemoteEntry{
+		{RelPath: "library/ambiguous.nfo", Name: "ambiguous.nfo", RemoteID: "other-id"},
+	}
 	store := newMockStateStore()
 	const taskID = "mirror-quarantine"
 	store.addTask(TaskSpec{ID: taskID, LocalPath: root, Mode: ModeMirrorDownload, Enabled: true})
-	scheduler := NewScheduler(store, &mirrorDuplicateListingBackend{base}, &mockEventSink{})
+	scheduler := NewScheduler(store, base, &mockEventSink{})
 	defer scheduler.Stop()
 
 	runAndWait(t, scheduler, taskID)
