@@ -270,6 +270,10 @@ func (c *Client) List(ctx context.Context, remotePath string) ([]provider.Remote
 	)
 	if scan := provider.FullListing(ctx); scan != nil && c.cookie != "" {
 		entries, err = c.scanEntries(ctx, scan, clean)
+		// A retry would restart the entire subtree, including completed pages.
+		if err != nil && !errors.Is(err, os.ErrNotExist) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, provider.ErrRecoveryRequired) && !errors.Is(err, provider.ErrAuthExpired) {
+			return nil, fmt.Errorf("%w: 115 目录扫描已停止: %v", provider.ErrRemoteChanged, err)
+		}
 	} else if clean == "" {
 		entries, err = c.listDir(ctx, c.rootFolderID, "")
 	} else {

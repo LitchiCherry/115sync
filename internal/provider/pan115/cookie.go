@@ -129,6 +129,7 @@ type cookieAccountGate struct {
 }
 
 var cookieAccountGates sync.Map
+var errCookieEnvelope = errors.New("pan115 Cookie API 返回了无效响应")
 
 func (c *Client) accountGate() *cookieAccountGate {
 	_, uid, _ := parseAccountCookie(c.cookie)
@@ -167,6 +168,10 @@ func (c *Client) scanRequest(ctx context.Context, endpoint string, query url.Val
 	gate.next = time.Now().Add(2 * time.Second)
 	if err != nil {
 		var apiErr *apiError
+		if errors.Is(err, errCookieEnvelope) {
+			gate.blockedUntil = time.Now().Add(30 * time.Minute)
+			return fmt.Errorf("%w: 115 目录响应异常，暂停扫描 30 分钟: %v", provider.ErrRecoveryRequired, err)
+		}
 		if errors.As(err, &apiErr) && (apiErr.HTTPStatus == 405 || apiErr.HTTPStatus == 403 || apiErr.Code == 405 || apiErr.Code == 403) {
 			gate.blockedUntil = time.Now().Add(max(30*time.Minute, apiErr.RetryAfter))
 			return fmt.Errorf("%w: 115 Cookie 目录接口拒绝请求，账号暂停扫描至少 30 分钟 (cid=%s): %v", provider.ErrRecoveryRequired, query.Get("cid"), err)
@@ -196,6 +201,9 @@ func (c *Client) readCookiePage(ctx context.Context, cid string, limit, offset i
 	var out struct {
 		CID   flexString `json:"cid"`
 		Count *flexInt64 `json:"count"`
+		Path  []struct {
+			CID flexString `json:"cid"`
+		} `json:"path"`
 		Files []struct {
 			FID      flexString `json:"fid"`
 			CID      flexString `json:"cid"`
@@ -208,18 +216,25 @@ func (c *Client) readCookiePage(ctx context.Context, cid string, limit, offset i
 			UploadAt flexInt64  `json:"tp"`
 		} `json:"data"`
 	}
-	endpoint := cookieFileList
 	if recursive {
-
 		query.Set("cur", "0")
 		query.Set("show_dir", "0")
 		query.Set("count_folders", "0")
 	}
-	if err := c.scanRequest(ctx, endpoint, query, &out); err != nil {
+	if err := c.scanRequest(ctx, cookieFileList, query, &out); err != nil {
 		return nil, err
 	}
 	if out.Count == nil || out.Files == nil || (*out.Count == 0 && len(out.Files) > 0) {
 		return nil, fmt.Errorf("%w: invalid 115 page for %s", ErrInconsistentListing, cid)
+	}
+	if n := len(out.Path); n > 0 {
+		leaf := out.Path[n-1].CID
+		if out.CID == "" {
+			out.CID = leaf
+		}
+		if leaf != out.CID {
+			return nil, ErrInconsistentListing
+		}
 	}
 	if string(out.CID) != cid {
 		return nil, fmt.Errorf("%w: 115 Cookie 连接无法访问目录 CID %s", ErrInconsistentListing, cid)
@@ -332,7 +347,7 @@ func (c *Client) cookieJSON(ctx context.Context, method, endpoint string, query,
 		Data    json.RawMessage `json:"data"`
 	}
 	if json.Unmarshal(raw, &env) != nil || env.State == nil {
-		return nil, errors.New("pan115 Cookie API 返回了无效响应")
+		return nil, errCookieEnvelope
 	}
 	if !bool(*env.State) {
 		code := int64(env.Errno)
