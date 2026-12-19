@@ -454,12 +454,12 @@ export default function ReauthRemoteModal({
                       style={{ width: '100%', maxWidth: 220 }}
                       min={0}
                       max={MAX_CONNECTION_QPS}
-                      step={remote.driver === 'webdav' && authState.wdVendor === 'nutstore' ? 0.1 : 0.5}
+                      step={0.5}
                       value={rateLimitQps}
                       onChange={(val) => setRateLimitQps(Number(val) || 0)}
                     />
                     <Text size="small" type="tertiary">
-                      {getQpsHintForDriver(remote.driver, authState.wdVendor)}
+                      {getQpsHintForDriver(remote.driver)}
                     </Text>
                   </div>
                 </div>

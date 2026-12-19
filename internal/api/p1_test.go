@@ -353,7 +353,6 @@ func TestRealConflictResolutionKeepLocalAndKeepRemote(t *testing.T) {
 	}
 	defer st.Close()
 
-	provider.RegisterQuarkOpener(NewQuarkOpener())
 	factory := provider.NewFactory(provider.GlobalConfigStorage(), nil, func(remoteID string, revision int64, expected, changes map[string]string) error {
 		return st.UpdateRemoteConfig(context.Background(), cipher, remoteID, revision, expected, changes)
 	})
@@ -695,7 +694,6 @@ func TestTaskActionsAPIPersistence(t *testing.T) {
 	}
 	defer st.Close()
 
-	provider.RegisterQuarkOpener(NewQuarkOpener())
 	factory := provider.NewFactory(provider.GlobalConfigStorage(), nil, nil)
 
 	srv := NewServer(true, "/app/opensync", st, cipher, fnos.NewManager(true, []string{localSyncDir}))
@@ -809,176 +807,5 @@ func TestTaskActionsAPIPersistence(t *testing.T) {
 	}
 	if !foundDone {
 		t.Fatalf("expected persisted action for action-test.txt with state=done, got %+v", actionsResp.Data)
-	}
-}
-
-func TestGDriveWebCallbackEndpoint(t *testing.T) {
-	srv, _ := setupTestServer(t, true)
-	handler := srv.Handler()
-
-	// 1. Invalid / unknown state -> 400 with clear HTML error
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/oauth/gdrive/callback?state=invalid-state&code=fake-code", nil))
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("invalid state expected 400, got %d: %s", rec.Code, rec.Body.String())
-	}
-	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/html") {
-		t.Fatalf("expected text/html content type, got %q", ct)
-	}
-	if !strings.Contains(rec.Body.String(), "授权会话无效或已过期") {
-		t.Fatalf("expected clear expired/invalid state message, got: %s", rec.Body.String())
-	}
-
-	// 2. Expired PKCE session -> 400 with HTML error and pruned from memory
-	srv.oauthSessions.mu.Lock()
-	srv.oauthSessions.gdrive["sid-expired"] = gdrivePKCESession{
-		ClientID:     "cid",
-		ClientSecret: "csec",
-		RedirectURI:  "http://nas.local/api/v1/oauth/gdrive/callback",
-		State:        "expired-state-123",
-		Verifier:     "verifier-abc",
-		ExpiresAt:    time.Now().Add(-1 * time.Minute),
-	}
-	srv.oauthSessions.mu.Unlock()
-
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/oauth/gdrive/callback?state=expired-state-123&code=fake-code", nil))
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "授权会话无效或已过期") {
-		t.Fatalf("expired state expected 400 HTML error, got %d: %s", rec.Code, rec.Body.String())
-	}
-	srv.oauthSessions.mu.Lock()
-	_, stillExists := srv.oauthSessions.gdrive["sid-expired"]
-	srv.oauthSessions.mu.Unlock()
-	if stillExists {
-		t.Fatalf("expected expired session to be pruned")
-	}
-
-	// 3. OAuth provider error=access_denied -> 400 clean HTML error (and HTML-escaped)
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/oauth/gdrive/callback?error=access_denied&error_description=user+%3Cdenied%3E", nil))
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("access_denied expected 400, got %d: %s", rec.Code, rec.Body.String())
-	}
-	body := rec.Body.String()
-	if !strings.Contains(body, "access_denied") || strings.Contains(body, "<denied>") {
-		t.Fatalf("expected escaped access_denied HTML error page, got: %s", body)
-	}
-
-	// 4. Missing code/state -> 400 HTML error
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/oauth/gdrive/callback", nil))
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Header().Get("Content-Type"), "text/html") {
-		t.Fatalf("missing params expected 400 HTML error, got %d ct=%q", rec.Code, rec.Header().Get("Content-Type"))
-	}
-
-	// 5. Verify success HTML page contains postMessage payload + copyable fallback
-	rec = httptest.NewRecorder()
-	renderGDriveCallbackSuccessHTML(rec, `{"access_token":"tok-123","refresh_token":"ref-456"}`)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("success page expected 200, got %d", rec.Code)
-	}
-	succHTML := rec.Body.String()
-	if !strings.Contains(succHTML, "opensync:gdrive-token") ||
-		!strings.Contains(succHTML, "window.opener?.postMessage") ||
-		!strings.Contains(succHTML, "<textarea") ||
-		!strings.Contains(succHTML, "tok-123") {
-		t.Fatalf("success HTML missing postMessage or copyable fallback: %s", succHTML)
-	}
-}
-
-func TestOneDriveOAuthEndpointsClientSecretAndWebCallback(t *testing.T) {
-	srv, _ := setupTestServer(t, true)
-	handler := srv.Handler()
-
-	// 1. Missing client_id rejected on auth-url
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/remotes/oauth/onedrive/auth-url", strings.NewReader(`{"region":"global","client_secret":"sec-val"}`)))
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "INVALID_ONEDRIVE_CLIENT") {
-		t.Fatalf("expected 400 INVALID_ONEDRIVE_CLIENT, got %d: %s", rec.Code, rec.Body.String())
-	}
-
-	// 2. Valid auth-url request with client_id + client_secret + custom tenant_id creates PKCE session
-	reqBody := `{"region":"global","tenant_id":"corp-tenant","client_id":"azure-cid-1","client_secret":"azure-sec-value","redirect_uri":"http://localhost:53682/"}`
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/remotes/oauth/onedrive/auth-url", strings.NewReader(reqBody)))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("onedrive auth-url failed: %d %s", rec.Code, rec.Body.String())
-	}
-	var startResp struct {
-		Data struct {
-			SessionID   string `json:"session_id"`
-			AuthURL     string `json:"auth_url"`
-			State       string `json:"state"`
-			RedirectURI string `json:"redirect_uri"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &startResp); err != nil {
-		t.Fatalf("decode auth-url response: %v", err)
-	}
-	if startResp.Data.SessionID == "" ||
-		!strings.Contains(startResp.Data.AuthURL, "login.microsoftonline.com/corp-tenant/oauth2/v2.0/authorize") ||
-		!strings.Contains(startResp.Data.AuthURL, "code_challenge=") ||
-		startResp.Data.RedirectURI != "http://localhost:53682/" {
-		t.Fatalf("unexpected onedrive auth-url response: %+v", startResp.Data)
-	}
-
-	// Verify session retains client_secret and tenant_id server-side
-	srv.oauthSessions.mu.Lock()
-	sess, ok := srv.oauthSessions.onedrivePKCE[startResp.Data.SessionID]
-	srv.oauthSessions.mu.Unlock()
-	if !ok || sess.ClientSecret != "azure-sec-value" || sess.TenantID != "corp-tenant" || sess.Verifier == "" {
-		t.Fatalf("unexpected stored onedrive PKCE session: ok=%v sess=%+v", ok, sess)
-	}
-
-	// 3. Invalid state on /api/v1/oauth/onedrive/callback returns clean HTML error
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/oauth/onedrive/callback?state=bad&code=abc", nil))
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Header().Get("Content-Type"), "text/html") || !strings.Contains(rec.Body.String(), "授权会话无效或已过期") {
-		t.Fatalf("invalid onedrive callback state expected 400 HTML, got %d %s", rec.Code, rec.Body.String())
-	}
-
-	// 4. OAuth error callback escapes HTML and fires opensync:onedrive-error
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/oauth/onedrive/callback?error=access_denied&error_description=%3Cblocked%3E", nil))
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "opensync:onedrive-error") || strings.Contains(rec.Body.String(), "<blocked>") {
-		t.Fatalf("unexpected onedrive error callback HTML: %d %s", rec.Code, rec.Body.String())
-	}
-
-	// 5. Success callback HTML emits postMessage with token + drive metadata
-	rec = httptest.NewRecorder()
-	renderOneDriveCallbackSuccessHTML(rec, `{"access_token":"od-tok"}`, map[string]any{
-		"type":       "opensync:onedrive-token",
-		"token_json": `{"access_token":"od-tok"}`,
-		"drive_id":   "drv-1",
-		"drive_type": "personal",
-	})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "opensync:onedrive-token") || !strings.Contains(rec.Body.String(), "drv-1") {
-		t.Fatalf("unexpected onedrive success callback HTML: %d %s", rec.Code, rec.Body.String())
-	}
-
-	// 6. Creating & updating OneDrive remote masks client_secret and preserves it when omitted on edit
-	createBody := `{"name":"My OneDrive","driver":"onedrive","config":{"region":"global","auth_flow":"auth_code","client_id":"azure-cid-1","client_secret":"super-secret-val","tenant_id":"corp-tenant","drive_id":"drv-1","drive_type":"business","token":"{\"access_token\":\"a\",\"refresh_token\":\"r\"}"}}`
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/remotes", strings.NewReader(createBody)))
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("create onedrive remote failed: %d %s", rec.Code, rec.Body.String())
-	}
-	var created struct {
-		Data store.Remote `json:"data"`
-	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &created)
-	if created.Data.Config["client_secret"] != "********" || created.Data.Config["token"] != "********" {
-		t.Fatalf("expected masked client_secret & token, got %+v", created.Data.Config)
-	}
-
-	updBody := `{"name":"My OneDrive Updated","config":{"region":"global","client_id":"azure-cid-1","client_secret":"","tenant_id":"corp-tenant"}}`
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/v1/remotes/"+created.Data.ID, strings.NewReader(updBody)))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("update onedrive remote failed: %d %s", rec.Code, rec.Body.String())
-	}
-	stored, err := srv.store.GetRemote(context.Background(), srv.cipher, created.Data.ID)
-	if err != nil || stored.Config["client_secret"] != "super-secret-val" || stored.Config["drive_id"] != "drv-1" {
-		t.Fatalf("expected client_secret & drive_id preserved, got %+v err=%v", stored.Config, err)
 	}
 }

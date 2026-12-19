@@ -172,7 +172,6 @@ func TestPhase1EndToEndWebDAVSyncAndOAuth(t *testing.T) {
 	}
 	defer st.Close()
 
-	provider.RegisterQuarkOpener(NewQuarkOpener())
 	factory := provider.NewFactory(provider.GlobalConfigStorage(), nil, func(remoteID string, revision int64, expected, changes map[string]string) error {
 		return st.UpdateRemoteConfig(context.Background(), cipher, remoteID, revision, expected, changes)
 	})

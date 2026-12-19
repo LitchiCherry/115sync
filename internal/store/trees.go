@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/chenbin3625/OpenSync-fnOS/internal/config"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/cloud139"
 )
 
 // TreeBaselineRow maps directly to a row in the tree_baseline table.
@@ -600,28 +599,6 @@ func sameRemoteTargetConfig(driver string, previous, next map[string]string) boo
 				"chunk_size": "8M", "insecure_skip_verify": "false",
 			} {
 				if value := strings.TrimSpace(scope[key]); value == "" || value == defaultValue {
-					delete(scope, key)
-				}
-			}
-		}
-	}
-	if driver == "cloud139" {
-		if previous["authorization"] != next["authorization"] {
-			oldAuth, oldErr := cloud139.ParseAuthorization(previous["authorization"])
-			newAuth, newErr := cloud139.ParseAuthorization(next["authorization"])
-			if oldErr != nil || newErr != nil || oldAuth.Account != newAuth.Account || oldAuth.Prefix != newAuth.Prefix {
-				return false
-			}
-		}
-		for _, scope := range []map[string]string{oldScope, newScope} {
-			delete(scope, "authorization")
-			delete(scope, "token_expires_at")
-			delete(scope, "user_agent")
-			if root := strings.TrimSpace(scope["root_folder_id"]); root == "" || root == "/" {
-				delete(scope, "root_folder_id")
-			}
-			for key, defaultValue := range map[string]string{"client_type": "pc", "remove_way": "trash", "upload_concurrency": "2"} {
-				if strings.EqualFold(strings.TrimSpace(scope[key]), defaultValue) || scope[key] == "" {
 					delete(scope, key)
 				}
 			}

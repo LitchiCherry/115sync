@@ -7,121 +7,13 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/oklog/ulid/v2"
-
 	"github.com/chenbin3625/OpenSync-fnOS/internal/config"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/engine"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/filecategory"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/provider"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/pan123"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/quark"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/s3"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/store"
 )
 
-// NewQuarkOpener returns a provider.QuarkOpener backed by the clean-room Quark/UC Pan client.
-func NewQuarkOpener() provider.QuarkOpener {
-	return func(_ context.Context, opts provider.QuarkOptions) (provider.Backend, error) {
-		httpClient := opts.HTTPClient
-		if httpClient == nil {
-			var err error
-			httpClient, err = provider.NewHTTPClient(opts.ProxyURL, opts.InsecureSkipVerify, 60*time.Second)
-			if err != nil {
-				return nil, err
-			}
-		}
-		return quark.NewClient(quark.Config{
-			Provider:       opts.Provider,
-			BaseURL:        opts.BaseURL,
-			RootFolderID:   opts.RootFolderID,
-			Cookie:         opts.Cookie,
-			UserAgent:      opts.UserAgent,
-			HTTPClient:     httpClient,
-			RateLimitQPS:   opts.RateLimitQPS,
-			Pacer:          opts.Pacer,
-			OnCookieUpdate: opts.OnCookieUpdate,
-		})
-	}
-}
-
-// NewPan123Opener returns a provider.Pan123Opener backed by the dual-protocol 123Pan client.
-func NewPan123Opener() provider.Pan123Opener {
-	return func(_ context.Context, opts provider.Pan123Options) (provider.Backend, error) {
-		httpClient := opts.HTTPClient
-		if httpClient == nil {
-			var err error
-			httpClient, err = provider.NewHTTPClient(opts.ProxyURL, opts.InsecureSkipVerify, 60*time.Second)
-			if err != nil {
-				return nil, err
-			}
-		}
-		return pan123.NewClient(pan123.Options{
-			Protocol:           opts.Protocol,
-			ClientID:           opts.ClientID,
-			ClientSecret:       opts.ClientSecret,
-			AccessToken:        opts.AccessToken,
-			TokenExpiresAt:     opts.TokenExpiresAt,
-			UseDirectLink:      opts.UseDirectLink,
-			DirectLinkKey:      opts.DirectLinkKey,
-			DirectLinkTTL:      opts.DirectLinkTTL,
-			Username:           opts.Username,
-			Password:           opts.Password,
-			Platform:           opts.Platform,
-			RootFolderID:       opts.RootFolderID,
-			UserAgent:          opts.UserAgent,
-			HTTPClient:         httpClient,
-			ProxyURL:           opts.ProxyURL,
-			InsecureSkipVerify: opts.InsecureSkipVerify,
-			TPSLimit:           opts.RateLimitQPS,
-			Pacer:              opts.Pacer,
-			UploadConcurrency:  opts.UploadConcurrency,
-			OnTokenUpdate:      opts.OnTokenUpdate,
-			OpenAPIBaseURL:     opts.OpenAPIBaseURL,
-			WebLoginURL:        opts.WebLoginURL,
-			WebAPIURL:          opts.WebAPIURL,
-			WebOrigin:          opts.WebOrigin,
-		})
-	}
-}
-
-// NewS3Opener returns a provider.S3Opener backed by the pure-Go S3-compatible client.
-func NewS3Opener() provider.S3Opener {
-	return func(_ context.Context, opts provider.S3Options) (provider.Backend, error) {
-		httpClient := opts.HTTPClient
-		if httpClient == nil {
-			var err error
-			httpClient, err = provider.NewHTTPClient(opts.ProxyURL, opts.InsecureSkipVerify, 0)
-			if err != nil {
-				return nil, err
-			}
-		}
-		return s3.NewClient(s3.Options{
-			Provider:             opts.Provider,
-			Endpoint:             opts.Endpoint,
-			Region:               opts.Region,
-			Bucket:               opts.Bucket,
-			AccessKeyID:          opts.AccessKeyID,
-			SecretAccessKey:      opts.SecretAccessKey,
-			SessionToken:         opts.SessionToken,
-			UserAgentSuffix:      opts.UserAgentSuffix,
-			ForcePathStyle:       opts.ForcePathStyle,
-			ACL:                  opts.ACL,
-			StorageClass:         opts.StorageClass,
-			ServerSideEncryption: opts.ServerSideEncryption,
-			ChunkSize:            opts.ChunkSize,
-			UploadConcurrency:    opts.UploadConcurrency,
-			DirectoryMarkers:     opts.DirectoryMarkers,
-			HTTPClient:           httpClient,
-			ProxyURL:             opts.ProxyURL,
-			InsecureSkipVerify:   opts.InsecureSkipVerify,
-			RateLimitQPS:         opts.RateLimitQPS,
-			Pacer:                opts.Pacer,
-		})
-	}
-}
-
-// StoreEngineAdapter bridges *store.Store and *provider.Factory to engine.StateStore,
-// engine.ActionQueueStore, and engine.BackendOpener without introducing import cycles.
 type StoreEngineAdapter struct {
 	store   *store.Store
 	cipher  *config.Cipher

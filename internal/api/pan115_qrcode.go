@@ -1,4 +1,4 @@
-package quark
+package api
 
 import (
 	"encoding/base64"
@@ -8,7 +8,7 @@ import (
 )
 
 // Pure-Go ISO/IEC 18004 QR Code encoder (Byte mode, ECC Level M, Versions 1..15)
-// used to render scannable Quark login QR SVGs with zero external dependencies.
+// used to render scannable 115 login QR SVGs with zero external dependencies.
 
 type qrVersionSpec struct {
 	version       int

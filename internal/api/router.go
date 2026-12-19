@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/oklog/ulid/v2"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -15,26 +16,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/oklog/ulid/v2"
-
 	"github.com/chenbin3625/OpenSync-fnOS/internal/config"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/engine"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/filecategory"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/fnos"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/membudget"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/provider"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/aliyundrive"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/cloud139"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/cloud189"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/ctfile"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/guangyapan"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/pan115"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/pan123"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/quark"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/s3"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/wopan"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/wps"
-	"github.com/chenbin3625/OpenSync-fnOS/internal/provider/xunlei"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/store"
 	"github.com/chenbin3625/OpenSync-fnOS/internal/webui"
 )
@@ -63,25 +51,11 @@ type Server struct {
 	verifyAdminPassword adminPasswordVerifier
 
 	// Optional test hooks for injecting mock upstream URLs without exposing SSRF parameters.
-	quarkVerifyConfigHook          func(*quark.Config)
-	quarkQRStartFn                 func(ctx context.Context, cfg quark.Config) (*quark.QRAuthSession, error)
-	pan123VerifyOptionsHook        func(*pan123.Options)
-	cloud189VerifyOptionsHook      func(*provider.Cloud189Options)
-	cloud139VerifyOptionsHook      func(*provider.Cloud139Options)
-	cloud139QROptionsHook          func(*cloud139.QROptions)
-	pan115VerifyOptionsHook        func(*provider.Pan115Options)
-	pan115PassportBaseURL          string
-	aliyundriveVerifyOptionsHook   func(*provider.AliyunDriveOptions)
-	baidupanVerifyOptionsHook      func(*provider.BaiduPanOptions)
-	wpsVerifyOptionsHook           func(*provider.WPSOptions)
-	guangyapanVerifyOptionsHook    func(*guangyapan.Options)
-	guangyapanDeviceAuthConfigHook func(*guangyapan.DeviceAuthConfig)
-	sftpHostKeyFn                  func(ctx context.Context, host, port, proxyURL string) (provider.SFTPHostKeyResult, error)
-	s3VerifyOptionsHook            func(*s3.Options)
-	pikpakVerifyOptionsHook        func(*provider.PikPakOptions)
-	updateAPIBaseURL               string
-	updateVersionOverride          string
-	updateArchOverride             string
+	pan115VerifyOptionsHook func(*provider.Pan115Options)
+	pan115PassportBaseURL   string
+	updateAPIBaseURL        string
+	updateVersionOverride   string
+	updateArchOverride      string
 }
 
 // NewServer constructs an HTTP API server.
@@ -477,188 +451,10 @@ func (s *Server) handleListFileCategories(w http.ResponseWriter, _ *http.Request
 }
 
 func remoteTargetSummary(rem store.Remote) string {
-	switch rem.Driver {
-	case string(provider.DriverWebDAV):
-		if u := strings.TrimSpace(rem.Config["url"]); u != "" {
-			return redactURLCredentials(u)
-		}
-		return "WebDAV"
-	case string(provider.DriverS3):
-		endpoint := redactURLCredentials(strings.TrimSpace(rem.Config["endpoint"]))
-		bucket := strings.TrimSpace(rem.Config["bucket"])
-		region := strings.TrimSpace(rem.Config["region"])
-		switch {
-		case endpoint != "" && bucket != "":
-			return strings.TrimRight(endpoint, "/") + "/" + bucket
-		case endpoint != "":
-			return endpoint
-		case bucket != "" && region != "":
-			return fmt.Sprintf("s3://%s (%s)", bucket, region)
-		case bucket != "":
-			return "s3://" + bucket
-		default:
-			return "S3"
-		}
-	case string(provider.DriverBox):
-		root := strings.TrimSpace(rem.Config["root_folder_id"])
-		if root != "" && root != "0" {
-			return "Box · 根目录 " + root
-		}
-		return "Box"
-	case string(provider.DriverAzureBlob):
-		container := strings.TrimSpace(rem.Config["container"])
-		endpoint := redactURLCredentials(strings.TrimSpace(rem.Config["endpoint"]))
-		switch {
-		case endpoint != "" && container != "":
-			return strings.TrimRight(endpoint, "/") + "/" + container
-		case endpoint != "":
-			return endpoint
-		case container != "":
-			return "azureblob://" + container
-		default:
-			return "Azure Blob"
-		}
-	case string(provider.DriverSeafile):
-		base := redactURLCredentials(strings.TrimSpace(rem.Config["url"]))
-		library := strings.TrimSpace(rem.Config["library"])
-		if base != "" && library != "" {
-			return strings.TrimRight(base, "/") + " · " + library
-		}
-		if base != "" {
-			return base
-		}
-		return "Seafile"
-	case string(provider.DriverSFTP):
-		host := strings.TrimSpace(rem.Config["host"])
-		port := strings.TrimSpace(rem.Config["port"])
-		if host != "" {
-			if port == "" {
-				port = "22"
-			}
-			return fmt.Sprintf("sftp://%s:%s", host, port)
-		}
-		return "SFTP"
-	case string(provider.DriverSMB):
-		host := strings.TrimSpace(rem.Config["host"])
-		port := strings.TrimSpace(rem.Config["port"])
-		if host != "" {
-			if port != "" && port != "445" {
-				return fmt.Sprintf("smb://%s:%s", host, port)
-			}
-			return fmt.Sprintf("smb://%s", host)
-		}
-		return "SMB"
-	case "ftp":
-		host := strings.TrimSpace(rem.Config["host"])
-		port := strings.TrimSpace(rem.Config["port"])
-		if host != "" {
-			if port != "" {
-				return fmt.Sprintf("ftp://%s:%s", host, port)
-			}
-			return fmt.Sprintf("ftp://%s", host)
-		}
-		return "FTP"
-	case string(provider.DriverQuark):
-		if base := strings.TrimSpace(rem.Config["base_url"]); base != "" {
-			return redactURLCredentials(base)
-		}
-		return "https://drive-pc.quark.cn"
-	case string(provider.DriverUC):
-		if base := strings.TrimSpace(rem.Config["base_url"]); base != "" {
-			return redactURLCredentials(base)
-		}
-		return "https://pc-api.uc.cn"
-	case string(provider.DriverPan123):
-		if pan123.NormalizeProtocol(rem.Config["protocol"]) == pan123.ProtocolWeb {
-			if webAPI := strings.TrimSpace(rem.Config["web_api_url"]); webAPI != "" {
-				return redactURLCredentials(webAPI)
-			}
-			return "123 云盘 (Web)"
-		}
-		if openAPI := strings.TrimSpace(rem.Config["open_api_base_url"]); openAPI != "" {
-			return redactURLCredentials(openAPI)
-		}
-		return "123 云盘 (Open API)"
-	case string(provider.DriverCloud189):
-		if strings.EqualFold(strings.TrimSpace(rem.Config["type"]), "family") {
-			return "天翼云盘 (家庭云)"
-		}
-		return "天翼云盘 (个人云)"
-	case string(provider.DriverCloud139):
-		return "移动云盘 (新个人云)"
-	case string(provider.DriverWopan):
-		return "联通云盘 (沃盘)"
-	case string(provider.DriverPan115):
-		if strings.EqualFold(strings.TrimSpace(rem.Config["login_mode"]), provider.Pan115LoginCookie) {
-			return "115 网盘 (Cookie)"
-		}
-		return "115 网盘 (开放平台)"
-	case string(provider.DriverAliyunDrive):
-		switch strings.ToLower(strings.TrimSpace(rem.Config["drive_type"])) {
-		case "backup":
-			return "阿里云盘 (备份盘)"
-		case "default":
-			return "阿里云盘 (默认盘)"
-		default:
-			return "阿里云盘 (资源库)"
-		}
-	case string(provider.DriverBaiduPan):
-		if rp := strings.TrimSpace(rem.Config["root_path"]); rp != "" && rp != "/" {
-			return fmt.Sprintf("百度网盘 (%s)", rp)
-		}
-		return "百度网盘 (开放平台)"
-	case string(provider.DriverCtFile):
-		if strings.EqualFold(strings.TrimSpace(rem.Config["cloud_type"]), "private") {
-			return "城通网盘 (私有空间)"
-		}
-		return "城通网盘 (公共空间)"
-	case string(provider.DriverHuaweiDrive):
-		return "华为云空间 (Drive API)"
-	case string(provider.DriverWPS):
-		if strings.EqualFold(strings.TrimSpace(rem.Config["mode"]), "business") {
-			return "WPS 365 企业云盘 (Cookie)"
-		}
-		return "WPS 云盘 (Cookie)"
-	case string(provider.DriverXunlei):
-		return "迅雷云盘"
-	case string(provider.DriverGuangYaPan):
-		if root := strings.TrimSpace(rem.Config["root_path"]); root != "" && root != "/" {
-			return fmt.Sprintf("光鸭云盘 (%s)", root)
-		}
-		return "光鸭云盘"
-	case string(provider.DriverPikPak):
-		if root := strings.TrimSpace(rem.Config["root_folder_id"]); root != "" {
-			return fmt.Sprintf("PikPak (目录 %s)", root)
-		}
-		return "PikPak"
-	case string(provider.DriverOneDrive):
-		if strings.EqualFold(strings.TrimSpace(rem.Config["region"]), "cn") {
-			return "Microsoft Graph (21Vianet CN)"
-		}
-		return "Microsoft Graph (Global)"
-	case string(provider.DriverGDrive):
-		return "Google Drive API"
-	case string(provider.DriverDropbox):
-		return "Dropbox API"
-	case string(provider.DriverMega):
-		return "MEGA"
-	case string(provider.DriverPCloud):
-		region := "US"
-		if provider.NormalizePCloudHostname(rem.Config["hostname"]) == "eapi.pcloud.com" {
-			region = "EU"
-		}
-		if root := strings.TrimSpace(rem.Config["root_folder_id"]); root != "" && root != "d0" && root != "0" {
-			return fmt.Sprintf("pCloud (%s) · %s", region, root)
-		}
-		return fmt.Sprintf("pCloud (%s)", region)
-	case string(provider.DriverICloudDrive):
-		if strings.EqualFold(strings.TrimSpace(rem.Config["region"]), "china") {
-			return "iCloud Drive (China)"
-		}
-		return "iCloud Drive (Global)"
-	default:
-		return rem.Driver
+	if strings.EqualFold(strings.TrimSpace(rem.Config["login_mode"]), provider.Pan115LoginCookie) {
+		return "115 网盘 (Cookie)"
 	}
+	return "115 网盘 (开放平台)"
 }
 
 func (s *Server) handleProxyTest(w http.ResponseWriter, r *http.Request) {
@@ -891,150 +687,11 @@ func (s *Server) handleCreateRemote(w http.ResponseWriter, r *http.Request) {
 	if req.Config == nil {
 		req.Config = map[string]string{}
 	}
-	if provider.IsNutstoreWebDAV(provider.DriverType(req.Driver), req.Config["vendor"]) {
-		if err := provider.ValidateNutstoreConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_NUTSTORE_CONFIG", err.Error())
-			return
-		}
-	}
-	switch req.Driver {
-	case string(provider.DriverWebDAV):
-		if err := provider.ValidateWebDAVConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_WEBDAV_CONFIG", err.Error())
-			return
-		}
-	case "quark", "onedrive":
-	case string(provider.DriverGDrive):
-		if err := provider.ValidateGDriveConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_GDRIVE_CONFIG", err.Error())
-			return
-		}
-		delete(req.Config, "callback_url")
-		delete(req.Config, "auth_code")
-	case string(provider.DriverUC):
-		if err := quark.ValidateUCConfig(req.Config["cookie"], req.Config["root_folder_id"], req.Config["base_url"]); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_UC_CONFIG", err.Error())
-			return
-		}
-	case string(provider.DriverPan123):
-		opts := pan123RemoteOptions(req.Config)
-		if err := opts.Validate(); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_PAN123_CONFIG", err.Error())
-			return
-		}
-	case string(provider.DriverCloud139):
-		if raw, ok := req.Config["root_folder_id"]; ok {
-			req.Config["root_folder_id"] = cloud139.NormalizeRootFolderID(raw)
-		}
-		if err := cloud139.ValidateConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_CLOUD139_CONFIG", err.Error())
-			return
-		}
-	case string(provider.DriverPan115):
-		if err := pan115.ValidateConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_PAN115_CONFIG", err.Error())
-			return
-		}
-		keepPan115Credentials(req.Config)
-	case string(provider.DriverAliyunDrive):
-		if err := aliyundrive.ValidateConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_ALIYUNDRIVE_CONFIG", err.Error())
-			return
-		}
-	case "baidupan":
-		if err := provider.ValidateBaiduPanConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_BAIDUPAN_CONFIG", err.Error())
-			return
-		}
-	case "cloud189":
-		if err := cloud189.ValidateConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_CLOUD189_CONFIG", err.Error())
-			return
-		}
-	case string(provider.DriverDropbox), string(provider.DriverMega), string(provider.DriverPCloud), string(provider.DriverICloudDrive):
-		driver := provider.DriverType(req.Driver)
-		if err := provider.ValidateInternationalRcloneConfig(driver, req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_RCLONE_DRIVER_CONFIG", err.Error())
-			return
-		}
-	case string(provider.DriverWopan):
-		if err := wopan.ValidateConfig(req.Config, req.Config["access_token"]); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_WOPAN_CONFIG", err.Error())
-			return
-		}
-		wopan.NormalizeConfig(req.Config)
-	case string(provider.DriverCtFile):
-		if err := ctfile.ValidateConfig(req.Config["session"], req.Config["cloud_type"], req.Config["root_folder_id"]); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_CTFILE_CONFIG", err.Error())
-			return
-		}
-	case string(provider.DriverHuaweiDrive):
-		if err := provider.ValidateHuaweiDriveConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_HUAWEI_DRIVE_CONFIG", err.Error())
-			return
-		}
-	case string(provider.DriverWPS):
-		if err := wps.ValidateConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_WPS_CONFIG", err.Error())
-			return
-		}
-	case string(provider.DriverXunlei):
-		if err := xunlei.ValidateConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_XUNLEI_CONFIG", err.Error())
-			return
-		}
-	case string(provider.DriverGuangYaPan):
-		if err := guangyapan.ValidateConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_GUANGYAPAN_CONFIG", err.Error())
-			return
-		}
-	case string(provider.DriverPikPak):
-		if err := provider.ValidatePikPakConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_PIKPAK_CONFIG", err.Error())
-			return
-		}
-	case "sftp":
-		if err := provider.NormalizeSFTPConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_SFTP_CONFIG", err.Error())
-			return
-		}
-	case "smb":
-		if err := provider.ValidateSMBConfig(req.Config); err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_SMB_CONFIG", err.Error())
-			return
-		}
-	case "s3":
-		normalized, err := provider.NormalizeS3Config(req.Config)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_S3_CONFIG", err.Error())
-			return
-		}
-		req.Config = normalized
-	case string(provider.DriverBox):
-		normalized, err := provider.NormalizeBoxConfig(req.Config)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_BOX_CONFIG", err.Error())
-			return
-		}
-		req.Config = normalized
-	case string(provider.DriverAzureBlob):
-		normalized, err := provider.NormalizeAzureBlobConfig(req.Config)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_AZUREBLOB_CONFIG", err.Error())
-			return
-		}
-		req.Config = normalized
-	case string(provider.DriverSeafile):
-		normalized, err := provider.NormalizeSeafileConfig(req.Config)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "INVALID_SEAFILE_CONFIG", err.Error())
-			return
-		}
-		req.Config = normalized
-	default:
-		writeError(w, http.StatusBadRequest, "UNSUPPORTED_DRIVER", fmt.Sprintf("不支持的网盘驱动: %s", req.Driver))
+	if err := pan115.ValidateConfig(req.Config); err != nil {
+		writeError(w, http.StatusBadRequest, "INVALID_PAN115_CONFIG", err.Error())
 		return
 	}
+	keepPan115Credentials(req.Config)
 	req.RateLimitQPS = provider.EffectiveQPS(provider.RemoteSpec{
 		Driver: provider.DriverType(req.Driver), Config: req.Config, RateLimitQPS: req.RateLimitQPS,
 	})
