@@ -217,3 +217,52 @@ func TestPan115ListingQueueReportsWaitAndCancels(t *testing.T) {
 		t.Fatal("listing did not cancel while the account lock was held")
 	}
 }
+
+func TestCookieTreeRecoversWithDirectListing(t *testing.T) {
+	for i, status := range []int{http.StatusOK, http.StatusServiceUnavailable, http.StatusTooManyRequests} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			var direct atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query()
+				switch {
+				case q.Get("cid") == "200" && q.Get("cur") == "0":
+					fmt.Fprint(w, `{"state":true,"cid":200,"count":0,"data":[]}`)
+				case r.URL.Path == "/files/downfolders":
+					w.WriteHeader(status)
+					if status == http.StatusOK {
+						// A valid envelope with an incomplete directory page.
+						fmt.Fprint(w, `{"state":true,"data":{"has_next_page":true,"list":[]}}`)
+					}
+				case q.Get("cid") == "200" && q.Get("cur") == "1":
+					direct.Add(1)
+					fmt.Fprint(w, `{"state":true,"cid":200,"count":1,"data":[{"cid":300,"pid":200,"n":"B","pc":"bbb"}]}`)
+				case q.Get("cid") == "300" && q.Get("cur") == "1":
+					direct.Add(1)
+					fmt.Fprint(w, `{"state":true,"cid":300,"count":1,"data":[{"fid":500,"cid":300,"n":"file.txt"}]}`)
+				default:
+					t.Errorf("unexpected request %s", r.URL)
+					w.WriteHeader(http.StatusBadRequest)
+				}
+			}))
+			defer srv.Close()
+			c := newCookieTestClient(t, srv.URL)
+			c.cookie = fmt.Sprintf("UID=%d_A; CID=x; SEID=y", 9150+i)
+			ctx := provider.WithFullListing(t.Context())
+			provider.FullListing(ctx).Store(scanKey{c, "A"}, scanDir{entry: Entry{FID: "200", PickCode: "aaa", IsDir: true}})
+			entries, err := c.List(ctx, "A")
+			if status == http.StatusTooManyRequests {
+				if !errors.Is(err, provider.ErrRateLimited) || direct.Load() != 0 {
+					t.Fatalf("scan must honor cooldown: direct calls=%d, error=%v", direct.Load(), err)
+				}
+				return
+			}
+			if err != nil || len(entries) != 1 || !entries[0].IsDir {
+				t.Fatalf("fallback parent: %v %v", entries, err)
+			}
+			entries, err = c.List(ctx, "A/B")
+			if err != nil || len(entries) != 1 || entries[0].RelPath != "A/B/file.txt" || direct.Load() != 2 {
+				t.Fatalf("fallback child: %v %v (direct calls=%d)", entries, err, direct.Load())
+			}
+		})
+	}
+}

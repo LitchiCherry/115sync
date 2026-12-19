@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,9 +27,10 @@ type scanKey struct {
 	path   string
 }
 type scanDir struct {
-	entry    Entry
-	children []Entry
-	ready    bool
+	entry      Entry
+	children   []Entry
+	ready      bool
+	directOnly bool
 }
 
 func childPath(parent, name string) string {
@@ -52,6 +55,9 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 			return d.children, nil
 		}
 		root = d.entry
+		if d.directOnly {
+			return c.scanDirect(ctx, scan, path, root.FID, nil, true)
+		}
 	} else if path != "" {
 		e, err := c.statEntryWithAncestors(provider.WithFreshMetadata(ctx), path, true)
 		if err != nil {
@@ -84,6 +90,9 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 				} `json:"data"`
 			}
 			if err := c.scanRequest(ctx, cookieWebAPI+"/files/get_info", url.Values{"file_id": {root.FID}}, &info); err != nil {
+				if canFallbackTreeScan(ctx, err) {
+					return c.scanDirect(ctx, scan, path, root.FID, entries, true)
+				}
 				return nil, err
 			}
 			if len(info.Data) == 1 && string(info.Data[0].CID) == root.FID && info.Data[0].FID == "" {
@@ -93,8 +102,10 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 		if root.PickCode != "" && root.FID != "0" {
 			first = entries
 		} else {
-			cacheDirectScanChildren(scan, c, path, entries)
-			return entries, nil
+			if entries == nil {
+				entries = []Entry{}
+			}
+			return c.scanDirect(ctx, scan, path, root.FID, entries, false)
 		}
 	}
 	// Use the first recursive page as the count probe and reuse it for
@@ -103,35 +114,81 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	split := errors.Is(err, errTreeStatisticsTimeout)
-	if err != nil && !split {
-		if errors.Is(err, provider.ErrNotFound) {
-			return nil, ErrInconsistentListing
-		}
-		return nil, fmt.Errorf("115 统计目录 %s: %w", root.FID, err)
-	}
-	if split || firstPage.Count > treeFileSplitThreshold {
-		entries := first
-		if entries == nil {
-			entries, err = c.listDirRaw(ctx, root.FID)
-			if err != nil {
-				return nil, err
-			}
-		}
-		cacheDirectScanChildren(scan, c, path, entries)
-		return entries, nil
-	}
-	tree, err := c.cookieTree(ctx, root, firstPage)
-	if errors.Is(err, provider.ErrNotFound) {
-		return nil, ErrInconsistentListing
+	if errors.Is(err, errTreeStatisticsTimeout) {
+		return c.scanDirect(ctx, scan, path, root.FID, first, false)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("115 批量扫描 %s: %w", root.FID, err)
+		return c.recoverTreeScan(ctx, scan, path, root.FID, err)
 	}
+	if firstPage.Count > treeFileSplitThreshold {
+		return c.scanDirect(ctx, scan, path, root.FID, first, false)
+	}
+	tree, err := c.cookieTree(ctx, root, firstPage)
+	if err == nil {
+		err = publishCookieTree(scan, c, path, root.FID, first, tree)
+	}
+	if err != nil {
+		return c.recoverTreeScan(ctx, scan, path, root.FID, err)
+	}
+	return tree[root.FID], nil
+}
+
+func canFallbackTreeScan(ctx context.Context, err error) bool {
+	err = mapError(err)
+	if ctx.Err() != nil || errors.Is(err, context.Canceled) ||
+		errors.Is(err, provider.ErrRecoveryRequired) || errors.Is(err, provider.ErrAuthExpired) ||
+		errors.Is(err, provider.ErrPermissionDenied) || errors.Is(err, provider.ErrRateLimited) {
+		return false
+	}
+	var api *apiError
+	var network net.Error
+	return errors.Is(err, ErrInconsistentListing) || errors.Is(err, provider.ErrNotFound) ||
+		errors.Is(err, provider.ErrUnsupported) || errors.Is(err, context.DeadlineExceeded) ||
+		errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) ||
+		(errors.As(err, &network) && network.Timeout()) ||
+		(errors.As(err, &api) && (api.HTTPStatus >= 500 && api.HTTPStatus <= 504))
+}
+
+func (c *Client) recoverTreeScan(ctx context.Context, scan *sync.Map, path, cid string, cause error) ([]Entry, error) {
+	cause = mapError(cause)
+	if !canFallbackTreeScan(ctx, cause) {
+		return nil, fmt.Errorf("115 批量扫描 %s: %w", cid, cause)
+	}
+	provider.ReportListingWait(ctx, "批量读取未完成，改为逐目录读取", time.Time{})
+	entries, err := c.scanDirect(ctx, scan, path, cid, nil, true)
+	if err != nil {
+		// A failed alternate listing must never be interpreted as an empty or
+		// missing task root by the engine.
+		if errors.Is(mapError(err), provider.ErrNotFound) {
+			err = fmt.Errorf("%w: 逐目录复查未找到 CID %s", ErrInconsistentListing, cid)
+		}
+		return nil, fmt.Errorf("115 批量扫描 %s 失败（%v），逐目录读取也失败: %w", cid, cause, err)
+	}
+	return entries, nil
+}
+
+func (c *Client) scanDirect(ctx context.Context, scan *sync.Map, path, cid string, entries []Entry, directOnly bool) ([]Entry, error) {
+	if entries == nil {
+		var err error
+		entries, err = c.listDirRaw(ctx, cid)
+		if err != nil {
+			return nil, err
+		}
+	}
+	counts := scanNameCounts(entries)
+	for _, entry := range entries {
+		if entry.IsDir && counts[entry.Name] == 1 {
+			scan.LoadOrStore(scanKey{c, childPath(path, entry.Name)}, scanDir{entry: entry, directOnly: directOnly})
+		}
+	}
+	return entries, nil
+}
+
+func publishCookieTree(scan *sync.Map, c *Client, path, rootID string, first []Entry, tree map[string][]Entry) error {
 	if first != nil {
-		children := tree[root.FID]
+		children := tree[rootID]
 		if len(first) != len(children) {
-			return nil, ErrInconsistentListing
+			return ErrInconsistentListing
 		}
 		direct := make(map[string]Entry, len(first))
 		for _, e := range first {
@@ -140,13 +197,13 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 		for _, e := range children {
 			old, ok := direct[e.FID]
 			if !ok || old.Name != e.Name || old.IsDir != e.IsDir || old.Size != e.Size || old.SHA1 != e.SHA1 {
-				return nil, ErrInconsistentListing
+				return ErrInconsistentListing
 			}
 		}
 	}
 	// Validate all parent links before publishing any subdirectory.
-	paths := map[string]string{root.FID: path}
-	queue := []string{root.FID}
+	paths := map[string]string{rootID: path}
+	queue := []string{rootID}
 	for i := 0; i < len(queue); i++ {
 		id := queue[i]
 		parent, visible := paths[id]
@@ -164,12 +221,12 @@ func (c *Client) scanEntries(ctx context.Context, scan *sync.Map, path string) (
 		}
 	}
 	if len(queue) != len(tree) {
-		return nil, fmt.Errorf("%w: 115 目录链不完整", ErrInconsistentListing)
+		return fmt.Errorf("%w: 115 目录链不完整", ErrInconsistentListing)
 	}
 	for id, p := range paths {
 		scan.Store(scanKey{c, p}, scanDir{children: tree[id], ready: true})
 	}
-	return tree[root.FID], nil
+	return nil
 }
 
 func scanNameCounts(entries []Entry) map[string]int {
@@ -178,15 +235,6 @@ func scanNameCounts(entries []Entry) map[string]int {
 		counts[entry.Name]++
 	}
 	return counts
-}
-
-func cacheDirectScanChildren(scan *sync.Map, client *Client, parent string, entries []Entry) {
-	counts := scanNameCounts(entries)
-	for _, entry := range entries {
-		if entry.IsDir && counts[entry.Name] == 1 {
-			scan.LoadOrStore(scanKey{client, childPath(parent, entry.Name)}, scanDir{entry: entry})
-		}
-	}
 }
 
 func (c *Client) cookieTree(ctx context.Context, root Entry, firstPage *filesListResp) (map[string][]Entry, error) {
