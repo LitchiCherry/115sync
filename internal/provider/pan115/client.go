@@ -61,6 +61,10 @@ type Client struct {
 
 	cache   *dirCache
 	mkdirMu sync.Mutex
+
+	cookieListMu sync.Mutex
+	nextList time.Time
+	useWebList bool
 }
 
 // NewClient constructs a 115 client from provider.Pan115Options.
@@ -786,6 +790,20 @@ func (c *Client) listDir(ctx context.Context, parentFID, dirRel string) ([]Entry
 }
 
 func (c *Client) listDirRaw(ctx context.Context, parentFID string) ([]Entry, error) {
+	if c.cookie == "" {
+		return c.listDirPages(ctx, parentFID)
+	}
+	c.cookieListMu.Lock()
+	defer c.cookieListMu.Unlock()
+	entries, err := c.listDirPages(ctx, parentFID)
+	if errors.Is(err, errRestartCookieList) {
+		// Discard partial pages when the endpoint changes its sort order.
+		return c.listDirPages(ctx, parentFID)
+	}
+	return entries, err
+}
+
+func (c *Client) listDirPages(ctx context.Context, parentFID string) ([]Entry, error) {
 	limit := int64(c.pageSize)
 	var (
 		offset      int64
@@ -794,7 +812,13 @@ func (c *Client) listDirRaw(ctx context.Context, parentFID string) ([]Entry, err
 		seenIDs     = make(map[string]struct{})
 	)
 	for {
-		page, err := c.apiGetFilesPage(ctx, parentFID, limit, offset)
+		var page *filesListResp
+		var err error
+		if c.cookie != "" {
+			page, err = c.cookiePageLocked(ctx, parentFID, limit, offset)
+		} else {
+			page, err = c.apiGetFilesPage(ctx, parentFID, limit, offset)
+		}
 		if err != nil {
 			return nil, err
 		}

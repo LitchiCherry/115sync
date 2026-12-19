@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
   Button,
@@ -4708,7 +4708,6 @@ export default function CreateConnectionWizard({
 
   // Step 2 task settings
   const [localPath, setLocalPath] = useState('');
-  const localPathEditedRef = useRef(false);
   const [remotePath, setRemotePath] = useState('/');
   const [excludePersonalVault, setExcludePersonalVault] = useState(true);
   const [syncMode, setSyncMode] = useState<SyncModeKey>(DEFAULT_NEW_TASK_MODE);
@@ -4805,22 +4804,6 @@ export default function CreateConnectionWizard({
     [],
   );
 
-  const { data: localRootsResp } = useQuery({
-    queryKey: ['folders', ''],
-    queryFn: () => api.listFolders(''),
-    enabled: visible,
-    staleTime: 30_000,
-  });
-
-  const defaultLocalRoot = useMemo(() => {
-    if (!localRootsResp) return '';
-    const entries = localRootsResp.entries ?? [];
-    const available = entries.find(
-      (entry) => !findLocalPathConflict(entry.path, existingTasks, draftRemote?.id),
-    );
-    return available?.path ?? entries[0]?.path ?? '/';
-  }, [localRootsResp, existingTasks, draftRemote?.id]);
-
   // Initialize wizard whenever opened
   useEffect(() => {
     if (!visible) {
@@ -4842,7 +4825,6 @@ export default function CreateConnectionWizard({
     setAuthState(createDefaultDriverAuthState());
     applyDriverDefaults(startDriver, true);
 
-    localPathEditedRef.current = false;
     setLocalPath('');
     setRemotePath('/');
     setSyncMode(DEFAULT_NEW_TASK_MODE);
@@ -4875,10 +4857,6 @@ export default function CreateConnectionWizard({
     setPickerMode(null);
   }, [visible, initialDriver, applyDriverDefaults, cleanupOrphanDraft]);
 
-  useEffect(() => {
-    if (!visible || localPathEditedRef.current || !defaultLocalRoot || localPath) return;
-    setLocalPath(defaultLocalRoot);
-  }, [visible, defaultLocalRoot, localPath]);
 
   // Cleanup orphan draft remote on unmount
   useEffect(() => {
@@ -5470,11 +5448,10 @@ export default function CreateConnectionWizard({
                       <Input
                         value={localPath}
                         onChange={(val) => {
-                          localPathEditedRef.current = true;
                           setLocalPath(val);
                         }}
                         prefix={<IconFolder />}
-                        placeholder="/"
+                        placeholder="请选择本地目录"
                         className="cs-mono" style={{ flex: 1 }}
                       />
                       <Button theme="light" type="tertiary" onClick={() => setPickerMode('local')}>
@@ -6109,7 +6086,6 @@ export default function CreateConnectionWizard({
           if (pickerMode === 'remote') {
             setRemotePath(picked);
           } else {
-            localPathEditedRef.current = true;
             setLocalPath(picked);
           }
           setPickerMode(null);

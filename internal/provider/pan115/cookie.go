@@ -121,7 +121,15 @@ func (c *Client) verifyCookie(ctx context.Context) (*VerifyResult, error) {
 	}, nil
 }
 
+var errRestartCookieList = errors.New("115 目录接口已切换，重新读取分页")
+
 func (c *Client) cookieFilesPage(ctx context.Context, cid string, limit, offset int64) (*filesListResp, error) {
+	c.cookieListMu.Lock()
+	defer c.cookieListMu.Unlock()
+	return c.cookiePageLocked(ctx, cid, limit, offset)
+}
+
+func (c *Client) cookiePageLocked(ctx context.Context, cid string, limit, offset int64) (*filesListResp, error) {
 	query := url.Values{
 		"aid":      {"1"},
 		"cid":      {cid},
@@ -150,8 +158,36 @@ func (c *Client) cookieFilesPage(ctx context.Context, cid string, limit, offset 
 			UploadAt flexInt64  `json:"tp"`
 		} `json:"data"`
 	}
-	if _, err := c.cookieJSON(ctx, http.MethodGet, cookieFileList, query, nil, false, &out); err != nil {
-		return nil, err
+	for {
+		if wait := time.Until(c.nextList); wait > 0 {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(wait):
+			}
+		}
+		endpoint := cookieFileList
+		if c.useWebList {
+			endpoint = cookieWebAPI + "/files"
+		}
+		_, err := c.cookieJSON(ctx, http.MethodGet, endpoint, query, nil, false, &out)
+		c.nextList = time.Now().Add(time.Second)
+		if err == nil {
+			break
+		}
+		var apiErr *apiError
+		if !errors.As(err, &apiErr) || apiErr.HTTPStatus != http.StatusMethodNotAllowed {
+			return nil, err
+		}
+		if c.useWebList {
+			c.nextList = time.Now().Add(30 * time.Second)
+			return nil, fmt.Errorf("115 Cookie 备用目录接口也返回 405，暂停请求，请稍后重试 (cid=%s): %w", cid, err)
+		}
+		c.useWebList = true
+		c.nextList = time.Now().Add(3 * time.Second)
+		if offset != 0 {
+			return nil, errRestartCookieList
+		}
 	}
 	if string(out.CID) != cid {
 		return nil, fmt.Errorf("%w: 115 Cookie 连接无法访问目录 CID %s", provider.ErrNotFound, cid)
