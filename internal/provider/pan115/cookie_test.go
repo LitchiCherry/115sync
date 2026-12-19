@@ -82,6 +82,8 @@ func TestPan115CookieVerifyAndFiles(t *testing.T) {
 }
 
 func TestPan115CookieMutationAndUploadRequests(t *testing.T) {
+	// This fixture deliberately forces the shared UID into a 30-minute cooldown.
+	t.Cleanup(func() { cookieAccountGates.Delete("12") })
 	cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Cookie") != testCookie || r.Header.Get("Authorization") != "" {
 			t.Error("expected only 115 Cookie authentication")
@@ -157,6 +159,9 @@ func TestPan115CookieMutationAndUploadRequests(t *testing.T) {
 		t.Fatalf("fetch OSS credentials: %v", err)
 	}
 	_, err = client.apiUploadInit(t.Context(), account, "200", "new.txt", 7, strings.Repeat("A", 40), "", "", "")
+	if !errors.Is(err, provider.ErrRecoveryRequired) {
+		t.Fatalf("rate limit did not suspend the account: %v", err)
+	}
 	var rateLimit *provider.RateLimitError
 	if !errors.As(err, &rateLimit) || rateLimit.RetryAfter != 2*time.Second {
 		t.Fatalf("expected Retry-After on upload init, got %v", err)

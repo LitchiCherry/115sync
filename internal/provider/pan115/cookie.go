@@ -200,7 +200,7 @@ func (c *Client) withAccount(ctx context.Context, do func() error) (result error
 		}
 		if errors.Is(err, provider.ErrRateLimited) {
 			gate.blockedUntil = time.Now().Add(max(30*time.Minute, provider.RateLimitRetryAfter(err)))
-			return fmt.Errorf("%w: 115 账号请求限流: %v", provider.ErrRecoveryRequired, err)
+			return fmt.Errorf("%w: 115 账号请求限流: %w", provider.ErrRecoveryRequired, err)
 		}
 		return err
 	}

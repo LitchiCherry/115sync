@@ -21,7 +21,8 @@ jobs:
           node-version: 24
       - run: npm ci --prefix web --no-audit --no-fund
       - run: make web
-      - run: npm test --prefix web
+      - name: Frontend regression tests
+        run: npm test --prefix web
       - run: go test ./internal/store ./internal/api ./internal/provider/pan115 ./internal/engine -run 'TestPan115|TestCookieTree|TestScanRemoteFullBFS' -count=1
       - name: Render provider picker in Chromium
         working-directory: web
