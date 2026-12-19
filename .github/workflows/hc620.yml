@@ -23,7 +23,8 @@ jobs:
       - run: make web
       - name: Frontend regression tests
         run: npm test --prefix web
-      - run: go test ./internal/store ./internal/api ./internal/provider/pan115 ./internal/engine -run 'TestPan115|TestCookieTree|TestScanRemoteFullBFS|TestMirror' -count=1
+      - name: Test directory scanning and mirror safety
+        run: go test ./internal/store ./internal/api ./internal/provider/pan115 ./internal/engine -run 'TestPan115|TestCookieTree|TestScanRemoteFullBFS|TestMirror' -count=1
       - name: Render provider picker in Chromium
         working-directory: web
         run: |
