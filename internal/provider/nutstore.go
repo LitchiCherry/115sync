@@ -13,11 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rclone/rclone/backend/overview"
 	"github.com/rclone/rclone/fs"
-	"github.com/rclone/rclone/fs/config/configmap"
 	"github.com/rclone/rclone/fs/fshttp"
-	"github.com/rclone/rclone/fs/hash"
 	"github.com/rclone/rclone/lib/readers"
 	"github.com/rclone/rclone/lib/rest"
 )
@@ -56,21 +53,6 @@ var (
 	_ Backend       = (*nutstoreBackend)(nil)
 	_ PacerProvider = (*nutstoreBackend)(nil)
 )
-
-func init() {
-	fs.Register(&fs.RegInfo{
-		Name:        nutstoreRcloneName,
-		Description: "Nutstore WebDAV",
-		Overview:    &overview.BackendConfig{},
-		NewFs: func(ctx context.Context, name, root string, _ configmap.Mapper) (fs.Fs, error) {
-			backend := globalStorageRouter.openersFor(name).nutstore
-			if backend == nil {
-				return nil, errors.New("missing Nutstore WebDAV connection")
-			}
-			return wrapBackendAsFs(ctx, DriverWebDAV, name, root, backend, hash.NewHashSet())
-		},
-	})
-}
 
 // IsNutstoreWebDAV reports whether the remote uses the Nutstore WebDAV preset.
 func IsNutstoreWebDAV(driver DriverType, vendor string) bool {

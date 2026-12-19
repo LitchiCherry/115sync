@@ -16,7 +16,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rclone/rclone/backend/overview"
 	"github.com/rclone/rclone/fs"
 	"github.com/rclone/rclone/fs/config/configmap"
 	"github.com/rclone/rclone/fs/hash"
@@ -73,118 +72,6 @@ func GetS3Opener() S3Opener {
 	fn := s3OpenerFn
 	s3OpenerMu.RUnlock()
 	return fn
-}
-
-func init() {
-	fs.Register(&fs.RegInfo{
-		Name:        "s3",
-		Description: "S3-compatible object storage (opensync pure-Go backend)",
-		NewFs:       newS3Fs,
-		Overview:    &overview.BackendConfig{},
-		Options: []fs.Option{
-			{
-				Name: "provider",
-				Help: "S3 provider flavor (AWS, Minio, Cloudflare, Alibaba, TencentCOS, Backblaze, Other, etc.).",
-			},
-			{
-				Name: "endpoint",
-				Help: "S3 API endpoint URL or host (leave blank for standard AWS S3 region endpoint).",
-			},
-			{
-				Name: "region",
-				Help: "S3 signing region (defaults to us-east-1).",
-			},
-			{
-				Name: "bucket",
-				Help: "Target S3 bucket name.",
-			},
-			{
-				Name: "access_key_id",
-				Help: "S3 Access Key ID.",
-			},
-			{
-				Name:      "secret_access_key",
-				Help:      "S3 Secret Access Key.",
-				Sensitive: true,
-			},
-			{
-				Name:      "session_token",
-				Help:      "Optional STS temporary Session Token.",
-				Sensitive: true,
-				Advanced:  true,
-			},
-			{
-				Name:     "force_path_style",
-				Help:     "Force path-style requests (true/false); leave blank for smart auto-detection.",
-				Advanced: true,
-			},
-			{
-				Name:     "acl",
-				Help:     "Canned ACL applied to uploaded objects (e.g. private, public-read).",
-				Advanced: true,
-			},
-			{
-				Name:     "storage_class",
-				Help:     "Storage class applied to uploaded objects (e.g. STANDARD, STANDARD_IA).",
-				Advanced: true,
-			},
-			{
-				Name:     "server_side_encryption",
-				Help:     "Server-side encryption algorithm (e.g. AES256, aws:kms).",
-				Advanced: true,
-			},
-			{
-				Name:     "chunk_size",
-				Help:     "Multipart upload chunk size in bytes or size suffix (default 8MiB, min 5MiB).",
-				Advanced: true,
-			},
-			{
-				Name:     "upload_concurrency",
-				Help:     "Number of concurrent multipart upload parts per file (default 3).",
-				Advanced: true,
-			},
-			{
-				Name:     "directory_markers",
-				Help:     "Create 0-byte trailing-slash directory marker objects on Mkdir when true.",
-				Advanced: true,
-			},
-			{
-				Name:     "proxy_url",
-				Help:     "Per-remote HTTP/HTTPS/SOCKS5 proxy URL or 'direct'.",
-				Advanced: true,
-			},
-			{
-				Name:     "insecure_skip_verify",
-				Help:     "Skip TLS certificate verification if set to true.",
-				Advanced: true,
-			},
-			{
-				Name:     "rate_limit_qps",
-				Help:     "API rate limit in requests per second.",
-				Advanced: true,
-			},
-			{
-				Name:     "disable_http2",
-				Help:     "Disable HTTP/2 and use HTTP/1.1 for S3 requests.",
-				Advanced: true,
-			},
-			{
-				Name:     "user_agent_suffix",
-				Help:     "Optional label appended to the OpenSync S3 User-Agent.",
-				Advanced: true,
-			},
-			{
-				Name:     "list_version",
-				Help:     "S3 list API version: 1, 2, or auto.",
-				Advanced: true,
-			},
-			{
-				Name:     "etag_md5",
-				Help:     "ETag MD5 verification mode: auto, always, or never.",
-				Advanced: true,
-			},
-		},
-	})
 }
 
 type s3Fs struct {

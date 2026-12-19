@@ -26,8 +26,9 @@ jobs:
       - name: Test directory scanning and mirror safety
         run: |
           go test ./internal/store ./internal/api ./internal/provider/pan115 -run 'TestPan115|TestCookieTree' -count=1
+          go test ./internal/provider -run '^$'
           go test ./internal/engine -run 'TestPan115|TestScanRemoteFullBFS|TestMirror|TestRemote.*Quarantines' -count=1
-      - name: Render provider picker in Chromium
+      - name: Render 115 connection and activity in Chromium
         working-directory: web
         run: |
           ./node_modules/.bin/playwright-core install chromium

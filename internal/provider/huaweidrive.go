@@ -11,10 +11,6 @@ import (
 	"net/url"
 	"strings"
 	"time"
-
-	"github.com/rclone/rclone/fs"
-	"github.com/rclone/rclone/fs/config/configmap"
-	"github.com/rclone/rclone/fs/hash"
 )
 
 const (
@@ -349,20 +345,3 @@ func (b *huaweiDriveBackend) jsonRequestWithHeaders(ctx context.Context, method,
 }
 
 func huaweiFields() url.Values { return url.Values{"fields": {"*"}} }
-
-func init() {
-	fs.Register(&fs.RegInfo{
-		Name: string(DriverHuaweiDrive), Description: "Huawei Drive",
-		NewFs: func(ctx context.Context, name, root string, _ configmap.Mapper) (fs.Fs, error) {
-			open := globalStorageRouter.openersFor(name).huaweidrive
-			if open == nil {
-				return nil, errors.New("华为云空间连接未配置")
-			}
-			backend, err := open()
-			if err != nil {
-				return nil, err
-			}
-			return wrapBackendAsFs(ctx, DriverHuaweiDrive, name, root, backend, hash.NewHashSet(hash.SHA256))
-		},
-	})
-}

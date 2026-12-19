@@ -39,6 +39,14 @@ const FIELD_STYLE: React.CSSProperties = {
   minWidth: 0,
 };
 
+const FIELD_HEADER_STYLE: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 8,
+  flexWrap: 'wrap',
+};
+
 const LABEL_STYLE: React.CSSProperties = {
   fontSize: 'var(--fn-font-base)',
   fontWeight: 500,

@@ -40,12 +40,6 @@ const LABEL_STYLE: React.CSSProperties = {
   gap: 6,
 };
 
-const HINT_STYLE: React.CSSProperties = {
-  fontSize: 'var(--fn-font-xs)',
-  color: 'var(--semi-color-text-2)',
-  lineHeight: 1.5,
-};
-
 interface Pan115AuthFieldsProps {
   state: DriverAuthState;
   onChange: (patch: Partial<DriverAuthState>) => void;

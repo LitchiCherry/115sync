@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rclone/rclone/backend/overview"
 	"github.com/rclone/rclone/fs"
 	"github.com/rclone/rclone/fs/config/configmap"
 	"github.com/rclone/rclone/fs/hash"
@@ -61,34 +60,6 @@ func GetGuangYaPanOpener() GuangYaPanOpener {
 	fn := guangYaPanOpenerFn
 	guangYaPanOpenerMu.RUnlock()
 	return fn
-}
-
-func init() {
-	fs.Register(&fs.RegInfo{
-		Name:        string(DriverGuangYaPan),
-		Description: "GuangYaPan Cloud Drive",
-		Overview:    &overview.BackendConfig{},
-		NewFs:       newGuangYaPanFs,
-		Options: []fs.Option{
-			{Name: "access_token", Help: "GuangYaPan access token.", Sensitive: true},
-			{Name: "refresh_token", Help: "GuangYaPan refresh token.", Sensitive: true},
-			{Name: "token_expires_at", Help: "RFC3339 access token expiry.", Advanced: true},
-			{Name: "client_id", Help: "GuangYaPan OAuth client ID.", Advanced: true},
-			{Name: "client_secret", Help: "GuangYaPan OAuth client secret.", Sensitive: true, Advanced: true},
-			{Name: "device_id", Help: "GuangYaPan device ID.", Advanced: true},
-			{Name: "device_sign", Help: "GuangYaPan device signature.", Sensitive: true, Advanced: true},
-			{Name: "root_folder_id", Help: "GuangYaPan root folder ID.", Advanced: true},
-			{Name: "root_path", Help: "GuangYaPan root folder path.", Advanced: true},
-			{Name: "api_base_url", Help: "GuangYaPan API base URL.", Advanced: true},
-			{Name: "account_base_url", Help: "GuangYaPan account base URL.", Advanced: true},
-			{Name: "user_agent", Help: "GuangYaPan API User-Agent.", Advanced: true},
-			{Name: "rate_limit_qps", Help: "API requests per second.", Advanced: true},
-			{Name: "proxy_url", Help: "Per-remote proxy URL or direct.", Advanced: true},
-			{Name: "insecure_skip_verify", Help: "Skip TLS verification.", Advanced: true},
-			{Name: "upload_concurrency", Help: "Multipart upload concurrency.", Advanced: true},
-			{Name: "skip_credential_refresh", Help: "Do not refresh an expired access token.", Advanced: true},
-		},
-	})
 }
 
 func guangYaPanOptions(get func(string) string) GuangYaPanOptions {

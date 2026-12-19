@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rclone/rclone/backend/overview"
 	"github.com/rclone/rclone/fs"
 	"github.com/rclone/rclone/fs/config/configmap"
 	"github.com/rclone/rclone/fs/hash"
@@ -70,43 +69,6 @@ func GetXunleiOpener() XunleiOpener {
 	fn := xunleiOpenerFn
 	xunleiOpenerMu.RUnlock()
 	return fn
-}
-
-func init() {
-	fs.Register(&fs.RegInfo{
-		Name:        string(DriverXunlei),
-		Description: "Xunlei Cloud Drive",
-		Overview:    &overview.BackendConfig{},
-		NewFs:       newXunleiFs,
-		Options: []fs.Option{
-			{Name: "access_token", Help: "Xunlei access token.", Sensitive: true},
-			{Name: "refresh_token", Help: "Xunlei refresh token.", Sensitive: true},
-			{Name: "token_expires_at", Help: "RFC3339 access token expiry.", Advanced: true},
-			{Name: "client_id", Help: "Xunlei client ID.", Advanced: true},
-			{Name: "client_secret", Help: "Xunlei client secret.", Sensitive: true, Advanced: true},
-			{Name: "client_version", Help: "Xunlei client version.", Advanced: true},
-			{Name: "package_name", Help: "Xunlei Android package name.", Advanced: true},
-			{Name: "device_id", Help: "Xunlei device ID.", Advanced: true},
-			{Name: "user_id", Help: "Xunlei user ID.", Advanced: true},
-			{Name: "user_agent", Help: "Xunlei API User-Agent.", Advanced: true},
-			{Name: "download_user_agent", Help: "Xunlei download User-Agent.", Advanced: true},
-			{Name: "api_base_url", Help: "Xunlei API base URL.", Advanced: true},
-			{Name: "auth_base_url", Help: "Xunlei auth base URL.", Advanced: true},
-			{Name: "root_folder_id", Help: "Xunlei root folder ID.", Advanced: true},
-			{Name: "space", Help: "Xunlei drive space.", Advanced: true},
-			{Name: "captcha_token", Help: "Xunlei captcha token.", Sensitive: true, Advanced: true},
-			{Name: "captcha_algorithms", Help: "Comma-separated captcha signature algorithms.", Advanced: true},
-			{Name: "captcha_sign", Help: "Precomputed captcha signature.", Advanced: true},
-			{Name: "captcha_timestamp", Help: "Captcha signature timestamp.", Advanced: true},
-			{Name: "upload_concurrency", Help: "Multipart upload concurrency.", Advanced: true},
-			{Name: "upload_chunk_size_mb", Help: "Multipart upload chunk size in MiB.", Advanced: true},
-			{Name: "upload_min_part_size_mb", Help: "Minimum multipart part size in MiB.", Advanced: true},
-			{Name: "skip_credential_refresh", Help: "Do not refresh an expired access token.", Advanced: true},
-			{Name: "rate_limit_qps", Help: "API requests per second.", Advanced: true},
-			{Name: "proxy_url", Help: "Per-remote proxy URL or direct.", Advanced: true},
-			{Name: "insecure_skip_verify", Help: "Skip TLS verification.", Advanced: true},
-		},
-	})
 }
 
 // ParseXunleiTokenExpiry parses the optional access token expiry used by Xunlei connections.

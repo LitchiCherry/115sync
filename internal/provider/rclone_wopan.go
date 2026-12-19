@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rclone/rclone/backend/overview"
 	"github.com/rclone/rclone/fs"
 	"github.com/rclone/rclone/fs/config/configmap"
 	"github.com/rclone/rclone/fs/hash"
@@ -56,28 +55,6 @@ func resolveWopanOpener(opener WopanOpener) (WopanOpener, error) {
 		return nil, fmt.Errorf("wopan backend opener is not registered")
 	}
 	return opener, nil
-}
-
-func init() {
-	fs.Register(&fs.RegInfo{
-		Name:        string(DriverWopan),
-		Description: "China Unicom Cloud Drive (WoPan)",
-		NewFs:       newWopanFs,
-		Overview:    &overview.BackendConfig{},
-		Options: []fs.Option{
-			{Name: "refresh_token", Help: "WoPan refresh token.", Sensitive: true},
-			{Name: "access_token", Help: "Optional WoPan access token.", Sensitive: true},
-			{Name: "token_expires_at", Help: "RFC3339 access token expiry.", Advanced: true},
-			{Name: "root_folder_id", Help: "WoPan root directory ID (defaults to 0).", Advanced: true},
-			{Name: "family_id", Help: "Family space ID. Leave empty for personal space.", Advanced: true},
-			{Name: "user_agent", Help: "Override the WoPan browser User-Agent.", Advanced: true},
-			{Name: "rate_limit_qps", Help: "API requests per second.", Advanced: true},
-			{Name: "proxy_url", Help: "Per-remote proxy URL or direct.", Advanced: true},
-			{Name: "insecure_skip_verify", Help: "Skip TLS verification.", Advanced: true},
-			{Name: "api_base_url", Help: "Override the dispatcher base URL for tests.", Advanced: true},
-			{Name: "upload_base_url", Help: "Override the upload base URL for tests.", Advanced: true},
-		},
-	})
 }
 
 func wopanOptions(get func(string) string) WopanOptions {

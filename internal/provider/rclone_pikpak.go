@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rclone/rclone/backend/overview"
 	"github.com/rclone/rclone/fs"
 	"github.com/rclone/rclone/fs/config/configmap"
 	"github.com/rclone/rclone/fs/hash"
@@ -572,34 +571,4 @@ func newPikPakFs(ctx context.Context, name, root string, m configmap.Mapper) (fs
 		return nil, err
 	}
 	return wrapBackendAsFs(ctx, DriverPikPak, name, root, backend, hash.Set(hash.MD5))
-}
-
-func init() {
-	fs.Register(&fs.RegInfo{
-		Name:        string(DriverPikPak),
-		Description: "PikPak (opensync native backend)",
-		NewFs:       newPikPakFs,
-		Overview:    &overview.BackendConfig{},
-		Options: []fs.Option{
-			{Name: "username", Help: "PikPak username (phone or email)."},
-			{Name: "password", Help: "PikPak password.", IsPassword: true},
-			{Name: "refresh_token", Help: "PikPak OAuth refresh token (recommended).", Sensitive: true},
-			{Name: "access_token", Help: "PikPak OAuth access token.", Sensitive: true},
-			{Name: "token_expires_at", Help: "RFC3339 access token expiry.", Advanced: true},
-			{Name: "device_id", Help: "32-character PikPak device ID.", Advanced: true, Sensitive: true},
-			{Name: "captcha_token", Help: "PikPak captcha token.", Advanced: true, Sensitive: true},
-			{Name: "platform", Help: "PikPak client profile: web, android, or pc.", Advanced: true},
-			{Name: "root_folder_id", Help: "PikPak root folder ID. Leave empty for the drive root.", Advanced: true},
-			{Name: "user_agent", Help: "Override the PikPak HTTP User-Agent.", Advanced: true},
-			{Name: "rate_limit_qps", Help: "PikPak API requests per second.", Advanced: true},
-			{Name: "upload_concurrency", Help: "PikPak OSS multipart upload concurrency.", Advanced: true},
-			{Name: "part_size", Help: "PikPak OSS multipart part size in bytes.", Advanced: true},
-			{Name: "single_put_cutoff", Help: "PikPak single PUT cutoff in bytes.", Advanced: true},
-			{Name: "skip_credential_refresh", Help: "Do not refresh an expired access token.", Advanced: true},
-			{Name: "proxy_url", Help: "Per-remote proxy URL or direct.", Advanced: true},
-			{Name: "insecure_skip_verify", Help: "Skip TLS certificate verification.", Advanced: true},
-			{Name: "api_base_url", Help: "Override the PikPak Drive API base URL (testing).", Advanced: true},
-			{Name: "auth_base_url", Help: "Override the PikPak auth API base URL (testing).", Advanced: true},
-		},
-	})
 }

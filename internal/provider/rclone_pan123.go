@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rclone/rclone/backend/overview"
 	"github.com/rclone/rclone/fs"
 	"github.com/rclone/rclone/fs/config/configmap"
 	"github.com/rclone/rclone/fs/hash"
@@ -78,125 +77,6 @@ func GetPan123Opener() Pan123Opener {
 	fn := pan123OpenerFn
 	pan123OpenerMu.RUnlock()
 	return fn
-}
-
-func init() {
-	fs.Register(&fs.RegInfo{
-		Name:        "pan123",
-		Description: "123Pan (opensync dual-protocol backend)",
-		NewFs:       newPan123Fs,
-		Overview:    &overview.BackendConfig{},
-		Options: []fs.Option{
-			{
-				Name: "protocol",
-				Help: "123Pan protocol mode: open_api (default) or web.",
-			},
-			{
-				Name: "client_id",
-				Help: "123Pan OpenAPI Client ID.",
-			},
-			{
-				Name:      "client_secret",
-				Help:      "123Pan OpenAPI Client Secret.",
-				Sensitive: true,
-			},
-			{
-				Name:      "access_token",
-				Help:      "123Pan OpenAPI or personal Web Access Token.",
-				Sensitive: true,
-			},
-			{
-				Name:     "token_expires_at",
-				Help:     "RFC3339 expiration timestamp of the cached access_token.",
-				Advanced: true,
-			},
-			{
-				Name:     "use_direct_link",
-				Help:     "Enable OpenAPI direct-link download endpoint when true.",
-				Advanced: true,
-			},
-			{
-				Name:      "direct_link_key",
-				Help:      "Private signing key for 123Pan direct-link auth_key.",
-				Sensitive: true,
-				Advanced:  true,
-			},
-			{
-				Name:     "direct_link_ttl",
-				Help:     "Direct-link signed URL validity duration in minutes.",
-				Advanced: true,
-			},
-			{
-				Name: "web_user",
-				Help: "123Pan personal Web login username (phone or email).",
-			},
-			{
-				Name:     "web_username",
-				Help:     "Alias for web_user (123Pan personal Web login username).",
-				Advanced: true,
-			},
-			{
-				Name:      "web_password",
-				Help:      "123Pan personal Web login password.",
-				Sensitive: true,
-			},
-			{
-				Name:     "platform",
-				Help:     "123Pan personal Web platform header (defaults to web).",
-				Advanced: true,
-			},
-			{
-				Name:     "root_folder_id",
-				Help:     "Root folder ID on 123Pan (defaults to 0).",
-				Advanced: true,
-			},
-			{
-				Name:     "user_agent",
-				Help:     "Override User-Agent header.",
-				Advanced: true,
-			},
-			{
-				Name:     "rate_limit_qps",
-				Help:     "API rate limit in requests per second.",
-				Advanced: true,
-			},
-			{
-				Name:     "upload_concurrency",
-				Help:     "Number of concurrent upload slices per file.",
-				Advanced: true,
-			},
-			{
-				Name:     "proxy_url",
-				Help:     "Per-remote HTTP/HTTPS/SOCKS5 proxy URL or 'direct'.",
-				Advanced: true,
-			},
-			{
-				Name:     "insecure_skip_verify",
-				Help:     "Skip TLS certificate verification if set to true.",
-				Advanced: true,
-			},
-			{
-				Name:     "open_api_base_url",
-				Help:     "Override 123Pan OpenAPI base URL (for testing).",
-				Advanced: true,
-			},
-			{
-				Name:     "web_login_url",
-				Help:     "Override 123Pan Web login base URL (for testing).",
-				Advanced: true,
-			},
-			{
-				Name:     "web_api_url",
-				Help:     "Override 123Pan Web API base URL (for testing).",
-				Advanced: true,
-			},
-			{
-				Name:     "web_origin",
-				Help:     "Override 123Pan Web Origin/Referer URL (for testing).",
-				Advanced: true,
-			},
-		},
-	})
 }
 
 type pan123Fs struct {

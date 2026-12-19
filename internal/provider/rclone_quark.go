@@ -59,21 +59,6 @@ func GetQuarkOpener() QuarkOpener {
 	return fn
 }
 
-func init() {
-	registerQuarkFamilyFs(
-		string(DriverQuark),
-		"Quark Pan (opensync clean-room backend)",
-		"Browser Cookie header string for Quark Pan.",
-		"Override Quark API base URL (optional, defaults to https://drive-pc.quark.cn).",
-	)
-	registerQuarkFamilyFs(
-		string(DriverUC),
-		"UC Pan (opensync clean-room backend)",
-		"Browser Cookie header string for UC Pan.",
-		"Override UC API base URL (optional, defaults to https://pc-api.uc.cn).",
-	)
-}
-
 func registerQuarkFamilyFs(driverName, description, cookieHelp, baseURLHelp string) {
 	fs.Register(&fs.RegInfo{
 		Name:        driverName,
