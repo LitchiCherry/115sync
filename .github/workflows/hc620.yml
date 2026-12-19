@@ -28,7 +28,7 @@ jobs:
           go test ./internal/store ./internal/api ./internal/provider/pan115 -run 'TestPan115|TestCookieTree' -count=1
           go test ./internal/provider -run '^$'
           go test ./internal/engine -run 'TestPan115|TestScanRemoteFullBFS|TestMirror|TestRemote.*Quarantines' -count=1
-      - name: Render 115 connection and activity in Chromium
+      - name: Test console navigation, theme and scan details in Chromium
         working-directory: web
         run: |
           ./node_modules/.bin/playwright-core install chromium

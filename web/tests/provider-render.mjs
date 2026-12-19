@@ -91,7 +91,9 @@ try {
       await nav.getByRole('button', {name:/任务列表/}).click();
       await page.getByRole('heading', {name:'任务列表', exact:true}).waitFor();
       assert.equal(await nav.getByRole('button', {name:/任务列表/}).getAttribute('aria-current'), 'page');
-      await page.getByRole('button', {name:'切换主题', exact:true}).click();
+      const before = await page.locator('html').getAttribute('data-theme');
+      await page.locator('.cs-console-header').getByRole('button', {name:'切换主题', exact:true}).click();
+      assert.notEqual(await page.locator('html').getAttribute('data-theme'), before);
     } else {
       await page.locator('.cs-mobile-header').waitFor();
       assert.equal(await page.getByRole('navigation', {name:'连接导航'}).count(), 0);
