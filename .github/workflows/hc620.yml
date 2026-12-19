@@ -19,11 +19,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: |
-          make web-install
-          make web
-          make build-linux-amd64 VERSION="$(cat VERSION)"
-          curl -fsSL --retry 3 https://static2.fnnas.com/fnpack/fnpack-1.3.3-linux-amd64 -o "$RUNNER_TEMP/fnpack"
+      - run: npm ci --prefix web --no-audit --no-fund
+      - run: make web
+      - run: make build-linux-amd64 VERSION="$(cat VERSION)"
+      - name: Package FPK
+        run: |
+          curl --connect-timeout 10 --max-time 45 -fsSL --retry 3 https://static2.fnnas.com/fnpack/fnpack-1.3.3-linux-amd64 -o "$RUNNER_TEMP/fnpack"
           chmod +x "$RUNNER_TEMP/fnpack"
           export PATH="$RUNNER_TEMP:$PATH"
           bash scripts/stage-fpk.sh x86 dist/bin/linux-amd64/opensync "$(cat VERSION)" dist/fpk-x86
@@ -35,4 +36,4 @@ jobs:
           path: dist/*.fpk
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$(cat VERSION)" dist/*.fpk dist/SHA256SUMS --target "$GITHUB_SHA" --notes-file HC620.md
+        run: gh release view "v$(cat VERSION)" >/dev/null 2>&1 || gh release create "v$(cat VERSION)" dist/*.fpk dist/SHA256SUMS --target "$GITHUB_SHA" --notes-file HC620.md
