@@ -1,0 +1,33 @@
+name: Capture 115sync UI
+on:
+  push:
+    branches: ['preview/console-v21']
+permissions:
+  contents: read
+jobs:
+  capture:
+    name: Capture ${{ matrix.view }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        view: [overview, tasks, history, schedule, settings]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix web --no-audit --no-fund --silent
+      - working-directory: web
+        env:
+          VIEW: ${{ matrix.view }}
+        run: |
+          ./node_modules/.bin/playwright-core install chromium
+          node tests/capture-console-preview.mjs "$VIEW"
+          base64 -w 240 "/tmp/115sync-$VIEW.jpg" | sed 's/^/CONSOLE_JPEG:/'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 115sync-${{ matrix.view }}
+          path: /tmp/115sync-${{ matrix.view }}.jpg
