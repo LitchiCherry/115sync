@@ -3,7 +3,7 @@
     "opensync.main": {
       "title": "115sync",
       "desc": "NAS 与云盘多向同步",
-      "icon": "images/icon_{0}.png",
+      "icon": "images/sync_icon_{0}.png",
       "type": "iframe",
       "protocol": "",
       "gatewayPrefix": "/app/opensync",

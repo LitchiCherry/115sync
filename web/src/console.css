@@ -174,7 +174,7 @@ body[theme-mode='dark'] .cs-console {
   overflow: hidden;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 800px) {
   .cs-console .cs-body {
     padding: 0;
     gap: 0;
@@ -192,6 +192,9 @@ body[theme-mode='dark'] .cs-console {
     display: none;
   }
 
+}
+
+@media (min-width: 1024px) {
   .cs-console .cs-overview-split {
     grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   }
@@ -201,12 +204,23 @@ body[theme-mode='dark'] .cs-console {
   }
 }
 
-@media (min-width: 1024px) and (max-width: 1200px) {
+@media (min-width: 800px) and (max-width: 1200px) {
   .cs-console-heading > span {
     display: none;
   }
 
   .cs-console-header .cs-tab-bar-actions {
     gap: 4px;
+  }
+}
+
+
+@media (min-width: 800px) and (max-width: 1023px) {
+  .cs-console {
+    --cs-sidebar-width: 184px;
+  }
+
+  .cs-console-header {
+    padding-inline: 12px;
   }
 }

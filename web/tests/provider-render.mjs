@@ -36,8 +36,8 @@ await writeFile('picker.html',`<!doctype html><meta name="viewport" content="wid
 await server.listen();
 const browser=await chromium.launch();
 try {
-  for (const width of [390,1280]) {
-    const page=await browser.newPage({viewport:{width,height:844}});
+  for (const width of [390,960,1280]) {
+    const page=await browser.newPage({viewport:{width,height:width === 960 ? 680 : 844}});
     const errors=[];
     page.on('pageerror', error=>errors.push(error.message));
     let checked = 12;
@@ -97,7 +97,7 @@ try {
       ],
     }})));
     await page.goto('http://127.0.0.1:5176/');
-    if (width >= 1024) {
+    if (width >= 800) {
       const nav = page.getByRole('navigation', {name:'连接导航'});
       await nav.getByRole('button', {name:/连接总览/}).waitFor();
       await nav.getByRole('button', {name:/任务列表/}).click();

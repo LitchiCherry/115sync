@@ -127,8 +127,8 @@ REQUIRED_FILES=(
     "cmd/config_callback"
     "app/bin/opensync"
     "app/ui/config"
-    "app/ui/images/icon_256.png"
-    "app/ui/images/icon_64.png"
+    "app/ui/images/sync_icon_256.png"
+    "app/ui/images/sync_icon_64.png"
 )
 
 for rel in "${REQUIRED_FILES[@]}"; do

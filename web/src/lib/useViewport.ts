@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export const MOBILE_BREAKPOINT = 1024;
+export const MOBILE_BREAKPOINT = 800;
 export const COMPACT_BREAKPOINT = 520;
 export const WIDE_BREAKPOINT = 1600;
 export const NARROW_BREAKPOINT = 1024;
