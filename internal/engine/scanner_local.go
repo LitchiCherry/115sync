@@ -1210,6 +1210,12 @@ func computeVerifiedFileHash(
 				raw, matches, err := hashOpenedFile(ctx, f, mh, expectedSize, expectedModTimeNs)
 				parts := []string(nil)
 				if err == nil && matches {
+					var current os.FileInfo
+					current, err = f.Stat()
+					currentKey, valid := localHashKeyFromInfo(current, algo)
+					matches = valid && currentKey == key
+				}
+				if err == nil && matches {
 					parts = mh.split(raw)
 				}
 				for i, e := range extras {

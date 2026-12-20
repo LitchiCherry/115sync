@@ -38,11 +38,12 @@ var ErrTaskResolvingConflict = errors.New("sync task is resolving a conflict")
 type SchedulerOption func(*schedulerOptions)
 
 type schedulerOptions struct {
-	tickInterval      time.Duration
-	watcherCfg        WatcherConfig
-	progressInterval  time.Duration
-	validateLocalPath func(string) (string, error)
-	uploadResumeDir   string
+	tickInterval       time.Duration
+	watcherCfg         WatcherConfig
+	progressInterval   time.Duration
+	validateLocalPath  func(string) (string, error)
+	uploadResumeDir    string
+	hashCheckpointPath string
 }
 
 // WithTickInterval overrides the periodic schedule check tick duration.
@@ -79,6 +80,11 @@ func WithLocalPathValidator(validate func(string) (string, error)) SchedulerOpti
 // state files are persisted across restarts (for non-crypt tasks).
 func WithUploadResumeDir(dir string) SchedulerOption {
 	return func(o *schedulerOptions) { o.uploadResumeDir = strings.TrimSpace(dir) }
+}
+
+// WithLocalHashCheckpoint reuses verified local hashes across service upgrades.
+func WithLocalHashCheckpoint(path string) SchedulerOption {
+	return func(o *schedulerOptions) { o.hashCheckpointPath = path }
 }
 
 type taskRuntime struct {
@@ -344,6 +350,10 @@ func (s *Scheduler) Start(ctx context.Context) error {
 	s.stopped = false
 	s.mu.Unlock()
 
+	if err := s.hashCache.loadCheckpoint(s.opts.hashCheckpointPath, hashCheckpointBootID(s.opts.hashCheckpointPath)); err != nil {
+		slog.Warn("could not load local hash checkpoint", "error", err)
+	}
+
 	watcher, err := NewLocalWatcher(s.handleWatchDirty, s.events, s.opts.watcherCfg)
 	if err != nil {
 		s.mu.Lock()
@@ -491,6 +501,9 @@ func (s *Scheduler) Stop() {
 		_ = watcher.Close()
 	}
 	s.wg.Wait()
+	if err := s.hashCache.saveCheckpoint(s.opts.hashCheckpointPath, hashCheckpointBootID(s.opts.hashCheckpointPath)); err != nil {
+		slog.Warn("could not save local hash checkpoint", "error", err)
+	}
 	if s.localSnapshots != nil {
 		s.localSnapshots.Close()
 	}

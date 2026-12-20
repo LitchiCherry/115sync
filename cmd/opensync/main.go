@@ -172,6 +172,7 @@ func main() {
 		apiServer,
 		engine.WithLocalPathValidator(fnosMgr.ValidatePath),
 		engine.WithUploadResumeDir(filepath.Join(dataDir, "upload_resume")),
+		engine.WithLocalHashCheckpoint(filepath.Join(dataDir, "local-hashes.json")),
 	)
 	apiServer.SetRuntime(factory, scheduler)
 
