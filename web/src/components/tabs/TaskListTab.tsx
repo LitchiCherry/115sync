@@ -303,6 +303,17 @@ export default function TaskListTab({
     return map;
   }, [activeTransfers]);
 
+  const progressByTask = useMemo(() => {
+    const map = new Map<string, { done: number; total: number }>();
+    for (const batch of taskProgress) {
+      const totals = map.get(batch.task_id) ?? { done: 0, total: 0 };
+      totals.done += batch.files_done;
+      totals.total += batch.files_total;
+      map.set(batch.task_id, totals);
+    }
+    return map;
+  }, [taskProgress]);
+
   const scanProgress = useTaskScanProgress(tasks);
 
   const renderTaskActivity = (task: SyncTaskItem) => {
@@ -313,7 +324,8 @@ export default function TaskListTab({
       return <TaskScanActivity scan={scan} sampledAt={scanProgress.dataUpdatedAt} />;
     }
     const transfer = activeTransferByTask.get(task.id);
-    if (!transfer) {
+    const progress = progressByTask.get(task.id);
+    if (!transfer && !progress?.total) {
       const label =
         task.status === 'scanning'
           ? '正在扫描本地与云端目录…'
@@ -326,22 +338,32 @@ export default function TaskListTab({
         </Text>
       );
     }
-    const percent =
-      transfer.bytes_total > 0
-        ? Math.min(100, Math.round((transfer.bytes_done / transfer.bytes_total) * 100))
-        : 0;
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, width: '100%' }}>
-        <Progress percent={percent} showInfo={false} size="small" />
-        <Text
-          size="small"
-          type="tertiary"
-          className="cs-mono"
-          ellipsis={{ showTooltip: true }}
-          style={{ display: 'block', maxWidth: '100%' }}
-        >
-          {transfer.rel_path}
-        </Text>
+        {progress && progress.total > 0 && (
+          <>
+            <Progress
+              percent={Math.min(100, Math.floor((progress.done / progress.total) * 100))}
+              showInfo={false}
+              size="small"
+              aria-label="本轮文件同步总进度"
+            />
+            <Text size="small" type="secondary">
+              已同步 {progress.done.toLocaleString()} / {progress.total.toLocaleString()} 个文件
+            </Text>
+          </>
+        )}
+        {transfer && (
+          <Text
+            size="small"
+            type="tertiary"
+            className="cs-mono"
+            ellipsis={{ showTooltip: true }}
+            style={{ display: 'block', maxWidth: '100%' }}
+          >
+            {transfer.rel_path}
+          </Text>
+        )}
       </div>
     );
   };
