@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "repo": "OpenSync-fnOS",
+  "repo": "115sync",
   "provider": "github",
-  "github_repo": "LitchiCherry/OpenSync-fnOS",
+  "github_repo": "LitchiCherry/115sync",
   "branch": "main",
   "tag_prefix": "v",
   "latest": true,

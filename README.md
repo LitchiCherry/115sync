@@ -1,6 +1,6 @@
 # 115sync
 
-[![最新发布](https://img.shields.io/github/v/release/LitchiCherry/OpenSync-fnOS?label=Release)](https://github.com/LitchiCherry/OpenSync-fnOS/releases/latest)
+[![最新发布](https://img.shields.io/github/v/release/LitchiCherry/115sync?label=Release)](https://github.com/LitchiCherry/115sync/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
 **115sync 是飞牛 fnOS 上的 115 网盘同步应用。** 可以把 NAS 文件备份到 115 网盘、从网盘恢复到 NAS，也可以让两端目录保持同步。应用仅支持 115 网盘。
@@ -18,7 +18,7 @@
 
 ## 界面预览
 
-以下为最新版沿用的桌面界面，截图使用示例数据。点击右上角上传／下载速率可打开「实时活动」面板。
+概览、任务列表和实时活动由 v0.32.3-25 在 Chromium 中运行后截取，使用示例数据。点击顶部速率可查看单文件传输；任务列表显示本轮文件总进度。
 
 | 任务列表 | 历史记录 |
 | --- | --- |
@@ -30,9 +30,9 @@
 
 ## 安装与升级
 
-当前发布版为 **v0.32.3-24**，提供面向 Intel／AMD NAS 的 **x86 FPK**，最低系统版本为 **fnOS 1.2.0401**。使用 fnOS 管理员账号，在 **应用中心 → 手动安装** 中选择 FPK。安装后从管理员桌面打开 115sync。
+当前发布版为 **v0.32.3-25**，提供面向 Intel／AMD NAS 的 **x86 FPK**，最低系统版本为 **fnOS 1.2.0401**。使用 fnOS 管理员账号，在 **应用中心 → 手动安装** 中选择 FPK。安装后从管理员桌面打开 115sync。
 
-[下载 115sync-0.32.3-24-x86.fpk](https://github.com/LitchiCherry/OpenSync-fnOS/releases/download/v0.32.3-24/115sync-0.32.3-24-x86.fpk) · [所有版本](https://github.com/LitchiCherry/OpenSync-fnOS/releases) · [更新日志](CHANGELOG.md)
+[下载 115sync-0.32.3-25-x86.fpk](https://github.com/LitchiCherry/115sync/releases/download/v0.32.3-25/115sync-0.32.3-25-x86.fpk) · [所有版本](https://github.com/LitchiCherry/115sync/releases) · [更新日志](CHANGELOG.md)
 
 已有安装可原地升级，任务配置和数据库会保留。从早期 OpenSync 迁移时，原有非 115 连接配置可能仍在数据库中，只有 115 任务会被调度。
 
