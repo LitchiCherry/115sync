@@ -37,6 +37,11 @@ jobs:
         with:
           name: provider-preview
           path: /tmp/provider-*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 115sync-runtime-screenshots
+          path: /tmp/115sync-*.jpg
+          if-no-files-found: error
       - run: make build-linux-amd64 VERSION="$(cat VERSION)"
       - name: Package FPK
         run: |

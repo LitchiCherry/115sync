@@ -27,8 +27,8 @@ await writeFile('picker.html',`<!doctype html><meta name="viewport" content="wid
       const makeTask=(id,status)=>({id,status,enabled:true,mode:'mirror_upload',local_path:'/vol/'+id,remote_path:'/NAS/'+id,last_error:status==='error'?'云端超时':''});
       root.render(React.createElement(QueryClientProvider,{client},React.createElement(Overview,{
         remote:{id:'115',name:'115 网盘',status:'idle'},tasks:[makeTask('mirror','diffing'),makeTask('failed','error')],
-        stats:null,activeTransfers:[],taskProgress:[],conflictCount:0,pendingLoading:false,
-        onRefreshAll:noop,onOpenReauth:noop,onSwitchTab:noop,onCreateTask:noop,onEditTask:noop,
+        stats:null,pendingLoading:false,
+        onOpenReauth:noop,onSwitchTab:noop,onOpenPending:noop,
       })));
     };
     draw(null)
@@ -74,15 +74,21 @@ try {
     ]}}}));
     await page.route('**/api/v1/remotes/credential-expiry', route => route.fulfill({json:{data:[]}}));
     await page.evaluate(()=>window.renderOverview());
-    await page.locator('.cs-overview-task-list').getByText(/等待 115 接口响应/).waitFor();
-    await page.locator('.cs-health-list').getByText('云端超时', {exact:true}).waitFor();
-    assert.equal(await page.locator('.cs-health-list .cs-health-row').count(), 1);
-    assert.equal(await page.locator('.cs-health-list').getByText('/vol/mirror', {exact:true}).count(), 0);
+    await page.getByText('今日同步', {exact:true}).waitFor();
+    await page.getByText('任务运行', {exact:true}).waitFor();
+    await page.getByText('需要处理', {exact:true}).waitFor();
+    assert.equal(await page.getByText('同步任务队列', {exact:true}).count(), 0);
     assert.equal(await page.getByText(/已核验 13 个文件/).count(), 0);
     await page.screenshot({path:'/tmp/provider-overview-'+width+'.png',fullPage:true});
     await page.route('**/api/v1/remotes', route => route.fulfill({json:{data:[
       {id:'115',name:'测试 115 网盘',driver:'pan115',status:'ready',config:{},last_error:''},
     ]}}));
+    await page.route('**/api/v1/system/stats', route => route.fulfill({json:{data:{today_by_remote:{
+      '115':{uploaded_cnt:128,downloaded_cnt:12,bytes_up:17700000000,bytes_down:900000000},
+    }}}}));
+    await page.route('**/api/v1/system/pending', route => route.fulfill({json:{data:{count:1,items:[
+      {id:'example',kind:'conflicts',remote_id:'115',title:'有 2 个文件冲突待处理',message:'照片归档中存在两端均已修改的文件。'},
+    ]}}}));
     await page.route('**/api/v1/tasks', route => route.fulfill({json:{data:[
       {id:'batch',remote_id:'115',local_path:'/vol/demo',remote_path:'/NAS/demo',status:'running',
         mode:'bidirectional',enabled:true,last_error:'',ignore_rules:[]},
@@ -100,11 +106,23 @@ try {
     if (width >= 800) {
       const nav = page.getByRole('navigation', {name:'连接导航'});
       await nav.getByRole('button', {name:/连接总览/}).waitFor();
+      if (width === 1280) {
+        await page.getByText('有 2 个文件冲突待处理', {exact:true}).waitFor();
+        await page.screenshot({path:'/tmp/115sync-overview.jpg',quality:78});
+      }
       await nav.getByRole('button', {name:/任务列表/}).click();
       await page.getByRole('heading', {name:'任务列表', exact:true}).waitFor();
       await page.getByText('已同步 20 / 100 个文件', {exact:true}).waitFor();
       await page.getByText('示例/当前文件.mkv', {exact:true}).waitFor();
       assert.equal(await nav.getByRole('button', {name:/任务列表/}).getAttribute('aria-current'), 'page');
+      if (width === 1280) {
+        await page.screenshot({path:'/tmp/115sync-tasks.jpg',quality:78});
+        await page.getByRole('button', {name:'查看实时活动与传输状态'}).filter({visible:true}).click();
+        await page.getByText('正在传输', {exact:true}).waitFor();
+        assert.equal(await page.getByText('最近同步记录', {exact:true}).count(), 0);
+        await page.screenshot({path:'/tmp/115sync-activity.jpg',quality:78});
+        await page.keyboard.press('Escape');
+      }
       const before = await page.locator('html').getAttribute('data-theme');
       await page.locator('.cs-console-header').getByRole('button', {name:'切换主题', exact:true}).click();
       assert.notEqual(await page.locator('html').getAttribute('data-theme'), before);

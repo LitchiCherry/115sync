@@ -298,7 +298,6 @@ export default function TaskEditModal({
   const [conflictPolicy, setConflictPolicy] = useState<string>(BACKUP_POLICY.conflict_policy);
   const [watchEnabled, setWatchEnabled] = useState<boolean>(true);
   const [scanIntervalSec, setScanIntervalSec] = useState<number>(0);
-  const [deltaIntervalSec, setDeltaIntervalSec] = useState<number>(0);
   const [fullScanIntervalSec, setFullScanIntervalSec] = useState<number>(0);
   const [concurrency, setConcurrency] = useState<number>(driverConcurrency);
   const [compressionEnabled, setCompressionEnabled] = useState<boolean>(false);
@@ -357,7 +356,6 @@ export default function TaskEditModal({
       setConflictPolicy(task.conflict_policy || 'keep_both_rename_local');
       setWatchEnabled(Boolean(task.watch_enabled));
       setScanIntervalSec(Math.max(0, task.scan_interval_sec ?? 0));
-      setDeltaIntervalSec(Math.max(0, task.delta_interval_sec ?? 0));
       setFullScanIntervalSec(Math.max(0, task.full_scan_interval_sec ?? 0));
       setConcurrency(task.concurrency > 0 ? task.concurrency : driverConcurrency);
       setCompressionEnabled(Boolean(task.compression_enabled));
@@ -392,7 +390,6 @@ export default function TaskEditModal({
       setConflictPolicy(BACKUP_POLICY.conflict_policy);
       setWatchEnabled(true);
       setScanIntervalSec(0);
-      setDeltaIntervalSec(0);
       setFullScanIntervalSec(0);
       setConcurrency(driverConcurrency);
       setCompressionEnabled(false);
@@ -764,7 +761,6 @@ export default function TaskEditModal({
       excluded_categories: excludedCategories,
       watch_enabled: watchEnabled,
       scan_interval_sec: Math.max(0, Math.round(scanIntervalSec)),
-      delta_interval_sec: Math.max(0, Math.round(deltaIntervalSec)),
       full_scan_interval_sec: Math.max(0, Math.round(fullScanIntervalSec)),
       concurrency: Math.max(1, Math.min(16, Math.round(concurrency))),
       compression_enabled: compressionEnabled,
@@ -1347,24 +1343,6 @@ export default function TaskEditModal({
                 </Text>
               </div>
             </Col>
-
-            {!mirrorMode && <Col xs={24} sm={12}>
-              <div className="cs-field">
-                <label className="cs-field-label">增量轮询间隔（秒）</label>
-                <InputNumber
-                  min={0}
-                  max={86400}
-                  step={30}
-                  value={deltaIntervalSec}
-                  placeholder="0 = 跟随连接"
-                  onChange={(v) => {
-                    const next = Math.max(0, Number(v) || 0);
-                    setDeltaIntervalSec(next > 0 && next < 10 ? 10 : next);
-                  }}
-                  style={{ width: '100%' }}
-                />
-              </div>
-            </Col>}
 
             {!mirrorMode && <Col xs={24} sm={12}>
               <div className="cs-field">

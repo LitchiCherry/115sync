@@ -224,3 +224,61 @@ body[theme-mode='dark'] .cs-console {
     padding-inline: 12px;
   }
 }
+
+.cs-overview-focused {
+  display: grid;
+  gap: 14px;
+}
+
+.cs-overview-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cs-overview-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.cs-overview-facts dt,
+.cs-overview-issue p {
+  color: var(--console-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.cs-overview-facts dd {
+  margin: 3px 0 0;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.cs-overview-facts small {
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.cs-overview-issue {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+}
+
+.cs-overview-issue + .cs-overview-issue {
+  border-top: 1px solid var(--console-line);
+}
+
+.cs-overview-issue p {
+  margin: 4px 0 0;
+}
+
+@media (max-width: 620px) {
+  .cs-overview-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

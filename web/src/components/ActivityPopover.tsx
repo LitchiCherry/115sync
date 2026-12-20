@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import {
   Button,
   List,
@@ -7,49 +6,35 @@ import {
   Progress,
   SideSheet,
   Space,
-  Spin,
   Tag,
   Typography,
 } from '@douyinfe/semi-ui';
 import {
   IconArrowDown,
   IconArrowUp,
-  IconHistory,
   IconSync,
   IconTickCircle,
 } from '@douyinfe/semi-icons';
 import {
-  api,
   type ActiveTransfer,
   type RemoteItem,
   type SyncTaskItem,
-  type SystemStats,
 } from '../lib/api';
 import type { SpeedSample } from '../lib/ws';
-import { ACTION_TYPE_TEXT } from '../lib/cloudsync';
-import { formatBytes, formatDuration, formatSpeed, formatTimestamp } from '../lib/format';
+import { formatBytes, formatDuration, formatSpeed } from '../lib/format';
 import { useViewport } from '../lib/useViewport';
-import { ListSkeleton } from './SemiFeedback';
 import SpeedChart from './SpeedChart';
 
 const { Text } = Typography;
 
 export interface ActivityPopoverProps {
-  stats?: SystemStats | null;
   speedHistory: SpeedSample[];
   activeTransfers: ActiveTransfer[];
   remotes: RemoteItem[];
   tasks: SyncTaskItem[];
 }
 
-function formatShortLogTime(ts: number): string {
-  const full = formatTimestamp(ts);
-  if (full === '—') return '—';
-  return full.length >= 19 ? full.slice(11, 19) : full;
-}
-
 export default function ActivityPopover({
-  stats,
   speedHistory,
   activeTransfers,
   remotes,
@@ -57,18 +42,6 @@ export default function ActivityPopover({
 }: ActivityPopoverProps) {
   const { isMobile, isCompact } = useViewport();
   const [open, setOpen] = useState(false);
-
-  const {
-    data: recentLogsPage,
-    isLoading: logsLoading,
-    isFetching: logsFetching,
-  } = useQuery({
-    queryKey: ['transfer-logs', 'activity'],
-    queryFn: ({ signal }) => api.searchLogs({ limit: 5 }, signal),
-    enabled: open,
-    staleTime: 4_000,
-    refetchOnMount: 'always',
-  });
 
   const remoteMap = useMemo(() => {
     const map = new Map<string, RemoteItem>();
@@ -102,20 +75,6 @@ export default function ActivityPopover({
     return { upBps: up, downBps: down };
   }, [activeTransfers, speedHistory]);
 
-  const today = stats?.today ?? {
-    uploaded_cnt: 0,
-    downloaded_cnt: 0,
-    failed_cnt: 0,
-    bytes_up: 0,
-    bytes_down: 0,
-  };
-  const todayFiles = today.uploaded_cnt + today.downloaded_cnt;
-  const todayBytes = today.bytes_up + today.bytes_down;
-  const totalRemotes = stats?.remotes_summary?.total ?? remotes.length;
-  const readyRemotes =
-    stats?.remotes_summary?.ready ?? remotes.filter((r) => r.status === 'ready').length;
-
-  const recentLogs = recentLogsPage?.items ?? [];
   const visibleTransfers = activeTransfers.slice(0, 4);
 
   const popoverContent = (
@@ -124,7 +83,7 @@ export default function ActivityPopover({
         <Space spacing={8} align="center">
           {!isMobile && <Text strong className="cs-section-title">实时活动</Text>}
           <Tag size="small" color={isSyncing ? 'blue' : 'grey'} type="light">
-            {isSyncing ? `同步中 · ${activeTransfers.length}` : '空闲'}
+            {isSyncing ? `传输中 · ${activeTransfers.length}` : '空闲'}
           </Tag>
         </Space>
         <Text size="small" type="secondary" className="cs-mono">
@@ -134,27 +93,6 @@ export default function ActivityPopover({
 
       <div className="cs-popover-scroll">
         <SpeedChart samples={speedHistory} height={76} />
-
-        <div className="cs-popover-kpi-grid">
-          <div className="cs-popover-kpi-item">
-            <span className="cs-popover-kpi-label">今日文件</span>
-            <span className="cs-popover-kpi-value cs-mono">
-              {todayFiles.toLocaleString()}
-            </span>
-          </div>
-          <div className="cs-popover-kpi-item">
-            <span className="cs-popover-kpi-label">今日流量</span>
-            <span className="cs-popover-kpi-value cs-mono">
-              {formatBytes(todayBytes)}
-            </span>
-          </div>
-          <div className="cs-popover-kpi-item">
-            <span className="cs-popover-kpi-label">正常连接</span>
-            <span className="cs-popover-kpi-value cs-mono">
-              {readyRemotes} / {totalRemotes}
-            </span>
-          </div>
-        </div>
 
         <div className="cs-popover-section">
           <div className="cs-popover-section-head">
@@ -238,92 +176,6 @@ export default function ActivityPopover({
           )}
         </div>
 
-        <div className="cs-popover-section">
-          <div className="cs-popover-section-head">
-            <Text strong>
-              最近同步记录
-            </Text>
-          </div>
-          {logsLoading && recentLogs.length === 0 ? (
-            <ListSkeleton rows={3} compact />
-          ) : recentLogs.length === 0 ? (
-            <div className="cs-popover-empty">
-              <span className="cs-popover-empty-icon" aria-hidden="true">
-                <IconHistory size="small" />
-              </span>
-              <Text strong size="small">暂无近期同步日志</Text>
-            </div>
-          ) : (
-            <Spin spinning={logsFetching} size="small">
-              <List
-                size="small"
-                bordered
-                dataSource={recentLogs.slice(0, 5)}
-                renderItem={(log) => (
-                  <List.Item
-                    key={log.id}
-                    style={{ padding: isMobile ? '7px 10px' : '4px 8px' }}
-                    main={
-                      isMobile ? (
-                        <div style={{ width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                            <Space spacing={5}>
-                              <Tag size="small" color="grey" type="light">
-                                {ACTION_TYPE_TEXT[log.action_type] ?? log.action_type}
-                              </Tag>
-                              {log.status === 'failed' && (
-                                <Tag size="small" color="red" type="light">
-                                  失败
-                                </Tag>
-                              )}
-                            </Space>
-                            <Text size="small" type="tertiary" className="cs-mono" style={{ flexShrink: 0 }}>
-                              {formatShortLogTime(log.created_at)}
-                            </Text>
-                          </div>
-                          <Text
-                            size="small"
-                            className="cs-mono"
-                            ellipsis={{ showTooltip: true }}
-                            style={{ display: 'block', maxWidth: '100%' }}
-                          >
-                            {log.rel_path}
-                          </Text>
-                        </div>
-                      ) : (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1, overflow: 'hidden' }}>
-                          <Tag size="small" color="grey" type="light" style={{ flexShrink: 0 }}>
-                            {ACTION_TYPE_TEXT[log.action_type] ?? log.action_type}
-                          </Tag>
-                          <Text
-                            size="small"
-                            className="cs-mono"
-                            ellipsis={{ showTooltip: true }}
-                            style={{ minWidth: 0, flex: 1 }}
-                          >
-                            {log.rel_path}
-                          </Text>
-                          {log.status === 'failed' && (
-                            <Tag size="small" color="red" type="light" style={{ flexShrink: 0 }}>
-                              失败
-                            </Tag>
-                          )}
-                        </div>
-                      )
-                    }
-                    extra={
-                      isMobile ? undefined : (
-                        <Text size="small" type="tertiary" className="cs-mono" style={{ flexShrink: 0 }}>
-                          {formatShortLogTime(log.created_at)}
-                        </Text>
-                      )
-                    }
-                  />
-                )}
-              />
-            </Spin>
-          )}
-        </div>
       </div>
     </div>
   );
@@ -399,7 +251,7 @@ export default function ActivityPopover({
       visible={open}
       onVisibleChange={setOpen}
       content={popoverContent}
-      rePosKey={`${visibleTransfers.length}-${recentLogs.length}-${logsLoading ? 1 : 0}`}
+      rePosKey={String(visibleTransfers.length)}
       stopPropagation
     >
       {triggerButton}

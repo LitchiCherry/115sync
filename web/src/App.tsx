@@ -257,7 +257,6 @@ export default function App() {
 
   const {
     data: stats = null,
-    isLoading: statsLoading,
     isError: statsError,
   } = useQuery({
     queryKey: ['system-stats'],
@@ -383,10 +382,7 @@ export default function App() {
     void queryClient.invalidateQueries({ queryKey: ['system-info'] });
     void queryClient.invalidateQueries({ queryKey: ['conflicts'] });
     void queryClient.invalidateQueries({ queryKey: ['sync-runs'] });
-    void queryClient.invalidateQueries({ queryKey: ['transfer-logs', 'overview'] });
     void queryClient.invalidateQueries({ queryKey: ['pending-center'] });
-    void queryClient.invalidateQueries({ queryKey: ['health-report'] });
-    void queryClient.invalidateQueries({ queryKey: ['credential-expiry'] });
   }, [queryClient]);
 
   const serviceUnavailable = Boolean(remotesError && remotes.length === 0);
@@ -1373,7 +1369,6 @@ export default function App() {
 
                     <div className="cs-mobile-topbar-right">
                       <ActivityPopover
-                        stats={stats}
                         speedHistory={speedHistory}
                         activeTransfers={transferSnapshot.transfers}
                         remotes={remotes}
@@ -1524,7 +1519,6 @@ export default function App() {
                   </div>
                   <div className="cs-tab-bar-actions">
                     <ActivityPopover
-                      stats={stats}
                       speedHistory={speedHistory}
                       activeTransfers={transferSnapshot.transfers}
                       remotes={remotes}
@@ -1614,25 +1608,12 @@ export default function App() {
                         <OverviewTab
                           remote={selectedRemote}
                           tasks={selectedTasks}
-                          tasksLoading={tasksLoading}
                           stats={stats}
-                          statsLoading={statsLoading}
-                          activeTransfers={transferSnapshot.transfers}
-                          taskProgress={transferSnapshot.task_progress ?? []}
-                          conflictCount={selectedConflictCount}
                           pendingItems={pendingByRemote.get(selectedRemote.id)}
                           pendingLoading={pendingLoading}
-                          onRefreshAll={refreshAll}
-                          onOpenReauth={(r) => setReauthRemote(r)}
+                          onOpenReauth={() => setReauthRemote(selectedRemote)}
+                          onOpenPending={handlePendingItem}
                           onSwitchTab={handleSwitchTab}
-                          onCreateTask={() => {
-                            setEditingTask(null);
-                            setTaskModalOpen(true);
-                          }}
-                          onEditTask={(task) => {
-                            setEditingTask(task);
-                            setTaskModalOpen(true);
-                          }}
                         />
                       </Suspense>
                     </div>
