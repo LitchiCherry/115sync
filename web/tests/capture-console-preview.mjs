@@ -2,6 +2,7 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
 
 const views = {
+  activity: '连接总览',
   overview: '连接总览',
   tasks: '任务列表',
   history: '历史记录',
@@ -69,6 +70,9 @@ try {
   await nav.getByRole('button',{name:new RegExp(views[view])}).click({timeout:20000});
   await page.getByRole('heading',{name:views[view],exact:true}).waitFor();
   await page.waitForTimeout(1400);
+  await page.getByRole('button',{name:'查看实时活动与传输状态',exact:true}).filter({visible:true}).first().click();
+  await page.getByText('实时活动',{exact:true}).waitFor();
+  await page.waitForTimeout(1200);
   await page.screenshot({path:'/tmp/115sync-'+view+'.jpg',type:'jpeg',quality:72,animations:'disabled'});
 } finally {
   await browser.close();

@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        view: [overview, tasks, history, schedule, settings]
+        view: [activity]
     steps:
       - uses: actions/checkout@v4
         with:
