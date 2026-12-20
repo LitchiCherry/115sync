@@ -87,14 +87,15 @@ try {
       {id:'batch',remote_id:'115',local_path:'/vol/demo',remote_path:'/NAS/demo',status:'running',
         mode:'bidirectional',enabled:true,last_error:'',ignore_rules:[]},
     ]}}));
-    await page.route('**/api/v1/transfers/active', route => route.fulfill({json:{data:{
+    await page.routeWebSocket('**/api/v1/ws', socket => socket.send(JSON.stringify({
+      type:'transfer.snapshot', payload:{
       upload_bps:0,download_bps:0,
       transfers:[{task_id:'batch',rel_path:'示例/当前文件.mkv',direction:'upload',bytes_done:90,bytes_total:100,speed_bps:0}],
       task_progress:[
         {task_id:'batch',direction:'upload',files_done:12,files_total:60,bytes_done:1200,bytes_total:6000},
         {task_id:'batch',direction:'download',files_done:8,files_total:40,bytes_done:800,bytes_total:4000},
       ],
-    }}}));
+    }})));
     await page.goto('http://127.0.0.1:5176/');
     if (width >= 1024) {
       const nav = page.getByRole('navigation', {name:'连接导航'});
