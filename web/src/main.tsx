@@ -9,29 +9,22 @@ import './styles.css';
 import './console.css';
 import App from './App';
 
-const THEME_STORAGE_KEY = 'opensync-theme';
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 
-function initTheme(): void {
-  let preferDark = false;
-  try {
-    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    preferDark =
-      saved === 'dark' ||
-      (saved === null && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    if (preferDark) {
-      document.body.setAttribute('theme-mode', 'dark');
-    } else {
-      document.body.removeAttribute('theme-mode');
-    }
-  } catch {
-    // ignore storage access errors in sandboxed iframes
+function applySystemTheme(dark: boolean): void {
+  const theme = dark ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', theme);
+  document.documentElement.style.colorScheme = theme;
+  if (dark) {
+    document.body.setAttribute('theme-mode', 'dark');
+  } else {
+    document.body.removeAttribute('theme-mode');
   }
-  document.documentElement.setAttribute('data-theme', preferDark ? 'dark' : 'light');
-  document.documentElement.style.colorScheme = preferDark ? 'dark' : 'light';
-  document.documentElement.removeAttribute('data-booting');
 }
 
-initTheme();
+applySystemTheme(systemTheme.matches);
+document.documentElement.removeAttribute('data-booting');
+systemTheme.addEventListener('change', (event) => applySystemTheme(event.matches));
 
 class RootErrorBoundary extends React.Component<
   { children: React.ReactNode },

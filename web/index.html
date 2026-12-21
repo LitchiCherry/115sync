@@ -6,19 +6,9 @@
       (function () {
         var root = document.documentElement;
         root.setAttribute('data-booting', '');
-        try {
-          var saved = window.localStorage.getItem('opensync-theme');
-          var dark =
-            saved === 'dark' ||
-            (saved === null &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches);
-          root.setAttribute('data-theme', dark ? 'dark' : 'light');
-          root.style.colorScheme = dark ? 'dark' : 'light';
-        } catch (e) {
-          root.setAttribute('data-theme', 'light');
-          root.style.colorScheme = 'light';
-        }
+        var theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        root.setAttribute('data-theme', theme);
+        root.style.colorScheme = theme;
       })();
     </script>
     <style>

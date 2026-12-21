@@ -63,31 +63,17 @@ body[theme-mode='dark'] .cs-console {
   border-color: var(--console-line);
 }
 
-.cs-console-brand {
-  min-height: 58px;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  border-bottom: 1px solid var(--console-line);
-  flex-shrink: 0;
+.cs-console .cs-sidebar > .semi-layout-sider-children {
+  overflow-y: auto;
 }
 
-.cs-console-mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  color: #fff;
-  background: #245dc3;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 700;
+.cs-console .cs-sidebar-list {
+  flex: 0 0 auto;
+  max-height: 34dvh;
 }
 
-.cs-console-platform {
-  color: var(--console-muted);
-  font-size: 11px;
+.cs-console .cs-sidebar-utility-row {
+  margin: 6px 8px 0;
 }
 
 .cs-console-nav {

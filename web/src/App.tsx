@@ -28,14 +28,12 @@ import {
   IconHistory,
   IconLock,
   IconMenu,
-  IconMoonStroked,
   IconMore,
   IconPause,
   IconPlay,
   IconPlus,
   IconRefresh,
   IconSetting,
-  IconSunStroked,
   IconSync,
   IconUnlink,
 } from '@douyinfe/semi-icons';
@@ -78,7 +76,6 @@ const TaskListTab = lazy(() => import('./components/tabs/TaskListTab'));
 
 const { Text } = Typography;
 
-const THEME_STORAGE_KEY = 'opensync-theme';
 const SELECTED_REMOTE_KEY = 'opensync-selected-remote';
 const DISMISSED_UPDATE_KEY = 'opensync-dismissed-update';
 
@@ -168,9 +165,6 @@ export default function App() {
   const queryClient = useQueryClient();
   const { isMobile, isCompact } = useViewport();
 
-  const [darkMode, setDarkMode] = useState<boolean>(
-    () => document.body.getAttribute('theme-mode') === 'dark',
-  );
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [selectedRemoteId, setSelectedRemoteId] = useState<string | null>(() => {
     try {
@@ -635,23 +629,6 @@ export default function App() {
     }
   }, [sysInfo]);
 
-  const toggleTheme = () => {
-    const next = !darkMode;
-    setDarkMode(next);
-    document.documentElement.setAttribute('data-theme', next ? 'dark' : 'light');
-    document.documentElement.style.colorScheme = next ? 'dark' : 'light';
-    if (next) {
-      document.body.setAttribute('theme-mode', 'dark');
-    } else {
-      document.body.removeAttribute('theme-mode');
-    }
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next ? 'dark' : 'light');
-    } catch {
-      // ignore storage failure
-    }
-  };
-
   // Derived maps
   const tasksByRemote = useMemo(() => {
     const map = new Map<string, SyncTaskItem[]>();
@@ -870,76 +847,18 @@ export default function App() {
 
   const renderSidebarContent = (inDrawer: boolean) => (
     <>
-      {/* Top-Left Primary Connection Actions (Synology Cloud Sync Layout) */}
-      <div className="cs-sidebar-top-actions">
-        {inDrawer && (
-          <div className="cs-sidebar-utility-row">
-            <Button
-              size="small"
-              theme="borderless"
-              type="tertiary"
-              icon={<IconClose />}
-              onClick={() => setMobileDrawerOpen(false)}
-              aria-label="关闭连接抽屉"
-            />
-          </div>
-        )}
-        <div className="cs-sidebar-primary-actions">
-          <Tooltip content="创建新云端连接" position="bottomLeft">
-            <span className="cs-sidebar-action-wrap">
-              <Button
-                block
-                size="default"
-                theme="solid"
-                type="primary"
-                className="cs-sidebar-btn-add"
-                icon={<IconPlus />}
-                onClick={() => {
-                  if (inDrawer) setMobileDrawerOpen(false);
-                  openWizard(null);
-                }}
-                aria-label="创建新连接"
-              >
-                添加
-              </Button>
-            </span>
-          </Tooltip>
-
-          <Popconfirm
-            title={`移除连接「${selectedRemote?.name ?? ''}」？`}
-            content="将移除此云端连接及其全部同步任务（不会删除 NAS 本地或云端已有文件）。"
-            okText="确认移除连接"
-            okType="danger"
-            cancelText="保留"
-            disabled={!selectedRemote || unlinking}
-            onConfirm={async () => {
-              await handleUnlinkSelected();
-              if (inDrawer) setMobileDrawerOpen(false);
-            }}
-          >
-            <span className="cs-sidebar-action-wrap">
-              <Tooltip content="移除选中的云端连接" position="bottom">
-                <span className="cs-sidebar-action-wrap">
-                  <Button
-                    block
-                    size="default"
-                    theme="light"
-                    type="danger"
-                    className="cs-sidebar-btn-unlink"
-                    icon={<IconUnlink />}
-                    disabled={!selectedRemote}
-                    loading={unlinking}
-                    aria-label="移除连接"
-                  >
-                    移除
-                  </Button>
-                </span>
-              </Tooltip>
-            </span>
-          </Popconfirm>
+      {inDrawer && (
+        <div className="cs-sidebar-utility-row">
+          <Button
+            size="small"
+            theme="borderless"
+            type="tertiary"
+            icon={<IconClose />}
+            onClick={() => setMobileDrawerOpen(false)}
+            aria-label="关闭连接抽屉"
+          />
         </div>
-      </div>
-
+      )}
       <div className="cs-sidebar-list" role="listbox" aria-label="云端连接列表">
         <List
           size="small"
@@ -1031,6 +950,80 @@ export default function App() {
         />
       </div>
 
+      <div className="cs-sidebar-top-actions">
+        <div className="cs-sidebar-primary-actions">
+          <Tooltip content="创建新云端连接" position="bottomLeft">
+            <span className="cs-sidebar-action-wrap">
+              <Button
+                block
+                size="default"
+                theme="solid"
+                type="primary"
+                className="cs-sidebar-btn-add"
+                icon={<IconPlus />}
+                onClick={() => {
+                  if (inDrawer) setMobileDrawerOpen(false);
+                  openWizard(null);
+                }}
+                aria-label="创建新连接"
+              >
+                添加
+              </Button>
+            </span>
+          </Tooltip>
+
+          <Popconfirm
+            title={`移除连接「${selectedRemote?.name ?? ''}」？`}
+            content="将移除此云端连接及其全部同步任务（不会删除 NAS 本地或云端已有文件）。"
+            okText="确认移除连接"
+            okType="danger"
+            cancelText="保留"
+            disabled={!selectedRemote || unlinking}
+            onConfirm={async () => {
+              await handleUnlinkSelected();
+              if (inDrawer) setMobileDrawerOpen(false);
+            }}
+          >
+            <span className="cs-sidebar-action-wrap">
+              <Tooltip content="移除选中的云端连接" position="bottom">
+                <span className="cs-sidebar-action-wrap">
+                  <Button
+                    block
+                    size="default"
+                    theme="light"
+                    type="danger"
+                    className="cs-sidebar-btn-unlink"
+                    icon={<IconUnlink />}
+                    disabled={!selectedRemote}
+                    loading={unlinking}
+                    aria-label="移除连接"
+                  >
+                    移除
+                  </Button>
+                </span>
+              </Tooltip>
+            </span>
+          </Popconfirm>
+        </div>
+      </div>
+
+      {!inDrawer && selectedRemote && (
+        <nav className="cs-console-nav" aria-label="连接导航">
+          {consolePages.map(({ key, title, icon: Icon }) => (
+            <button
+              key={key}
+              type="button"
+              aria-current={activeTab === key ? 'page' : undefined}
+              onClick={() => handleSwitchTab(key)}
+            >
+              <Icon />
+              <span>{title}</span>
+              {key === 'tasks' && <small>{selectedTasks.length}</small>}
+              {key === 'history' && selectedConflictCount > 0 && <small className="cs-console-attention">{selectedConflictCount}</small>}
+            </button>
+          ))}
+        </nav>
+      )}
       {/* Bottom-Left Connection Utility Footer */}
       <div className="cs-sidebar-footer cs-sidebar-footer-v2">
         <Button block theme="borderless" type="tertiary" className="cs-sidebar-nav-btn" icon={<IconAlertTriangle />}
@@ -1148,16 +1141,6 @@ export default function App() {
               </span>
             </Dropdown>
 
-            <Tooltip content={darkMode ? '切换亮色模式' : '切换暗色模式'} position="topRight">
-              <Button
-                size="small"
-                theme="borderless"
-                type="tertiary"
-                icon={darkMode ? <IconSunStroked /> : <IconMoonStroked />}
-                onClick={toggleTheme}
-                aria-label="切换主题"
-              />
-            </Tooltip>
           </Space>
         </div>
       </div>
@@ -1241,16 +1224,6 @@ export default function App() {
                     {hasVisibleUpdate && <Badge dot type="primary" />}
                   </Button>
                 </Tooltip>
-                <Tooltip content={darkMode ? '切换亮色模式' : '切换暗色模式'} position="top">
-                  <Button
-                    size="small"
-                    theme="borderless"
-                    type="tertiary"
-                    icon={darkMode ? <IconSunStroked /> : <IconMoonStroked />}
-                    onClick={toggleTheme}
-                    aria-label="切换主题"
-                  />
-                </Tooltip>
               </Space>
               <Space spacing={8} wrap>
                 <Button size="small" theme="light" type="tertiary" icon={<IconAlertTriangle />} onClick={() => setOperationsOpen(true)}>
@@ -1283,28 +1256,6 @@ export default function App() {
           {/* Desktop Left Connection Sidebar (Synology Master List) */}
           {!isMobile && (
             <Layout.Sider className="cs-sidebar" style={{ width: 'var(--cs-sidebar-width)' }}>
-              <div className="cs-console-brand">
-                <span className="cs-console-mark" aria-hidden="true">115</span>
-                <strong>115sync</strong>
-                <span className="cs-console-platform">fnOS</span>
-              </div>
-              {selectedRemote && (
-                <nav className="cs-console-nav" aria-label="连接导航">
-                  {consolePages.map(({ key, title, icon: Icon }) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-current={activeTab === key ? 'page' : undefined}
-                      onClick={() => handleSwitchTab(key)}
-                    >
-                      <Icon />
-                      <span>{title}</span>
-                      {key === 'tasks' && <small>{selectedTasks.length}</small>}
-                      {key === 'history' && selectedConflictCount > 0 && <small className="cs-console-attention">{selectedConflictCount}</small>}
-                    </button>
-                  ))}
-                </nav>
-              )}
               {renderSidebarContent(false)}
             </Layout.Sider>
           )}
@@ -1572,14 +1523,6 @@ export default function App() {
                         aria-label="刷新"
                       />
                     </Tooltip>
-                    <Button
-                      size="small"
-                      theme="borderless"
-                      type="tertiary"
-                      icon={darkMode ? <IconSunStroked /> : <IconMoonStroked />}
-                      onClick={toggleTheme}
-                      aria-label="切换主题"
-                    />
                     <Button
                       size="small"
                       theme="solid"

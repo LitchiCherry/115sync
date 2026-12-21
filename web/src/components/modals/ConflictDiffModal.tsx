@@ -506,7 +506,7 @@ export default function ConflictDiffModal({
 
   return (
     <SideSheet
-      title="冲突双端快照对比"
+      title={isPathQuarantine ? '路径隔离详情' : '冲突双端快照对比'}
       visible={visible && Boolean(conflict)}
       onCancel={busy ? undefined : onCancel}
       placement="right"
@@ -622,7 +622,7 @@ export default function ConflictDiffModal({
               align="left"
               data={[
                 {
-                  key: '冲突路径',
+                  key: isPathQuarantine ? '隔离路径' : '冲突路径',
                   value: (
                     <Text
                       code
@@ -648,7 +648,11 @@ export default function ConflictDiffModal({
                   ? [
                       {
                         key: '处理建议',
-                        value: <Text size="small">{conflict.suggestion}</Text>,
+                        value: <Text size="small">{
+                          isPathQuarantine && conflict.reason?.startsWith('远端目录重复列出了同一路径')
+                            ? '先在 115 网盘核对该路径是否确有同名条目。只看到一个或没有条目时，可重新扫描；本轮已跳过该路径。'
+                            : conflict.suggestion
+                        }</Text>,
                       },
                     ]
                   : []),
@@ -744,14 +748,20 @@ export default function ConflictDiffModal({
             />
           )}
 
-          <Row gutter={[12, 12]}>
-            <Col xs={24} md={12}>
-              {renderSnapshotCard('local', parsedDiff.local, parsedDiff.states)}
-            </Col>
-            <Col xs={24} md={12}>
-              {renderSnapshotCard('remote', parsedDiff.remote, parsedDiff.states)}
-            </Col>
-          </Row>
+          {isPathQuarantine ? (
+            <Text type="secondary" size="small">
+              本轮目录扫描已跳过此路径，记录未采集双端文件快照。当前无法从这条记录判断文件是否存在。
+            </Text>
+          ) : (
+            <Row gutter={[12, 12]}>
+              <Col xs={24} md={12}>
+                {renderSnapshotCard('local', parsedDiff.local, parsedDiff.states)}
+              </Col>
+              <Col xs={24} md={12}>
+                {renderSnapshotCard('remote', parsedDiff.remote, parsedDiff.states)}
+              </Col>
+            </Row>
+          )}
         </div>
       )}
     </SideSheet>

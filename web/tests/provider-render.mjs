@@ -123,9 +123,15 @@ try {
         await page.screenshot({path:'/tmp/115sync-activity.jpg',quality:78});
         await page.keyboard.press('Escape');
       }
-      const before = await page.locator('html').getAttribute('data-theme');
-      await page.locator('.cs-console-header').getByRole('button', {name:'切换主题', exact:true}).click();
-      assert.notEqual(await page.locator('html').getAttribute('data-theme'), before);
+      const sidebar = page.locator('.cs-sidebar');
+      assert.deepEqual(await sidebar.locator('.cs-sidebar-list, .cs-sidebar-top-actions, .cs-console-nav, .cs-sidebar-footer').evaluateAll(
+        (items) => items.map((item) => item.classList[0]),
+      ), ['cs-sidebar-list', 'cs-sidebar-top-actions', 'cs-console-nav', 'cs-sidebar-footer']);
+      assert.equal(await page.getByRole('button', {name:'切换主题', exact:true}).count(), 0);
+      for (const theme of ['dark', 'light']) {
+        await page.emulateMedia({colorScheme:theme});
+        await page.locator(`html[data-theme="${theme}"]`).waitFor();
+      }
     } else {
       await page.locator('.cs-mobile-header').waitFor();
       assert.equal(await page.getByRole('navigation', {name:'连接导航'}).count(), 0);
