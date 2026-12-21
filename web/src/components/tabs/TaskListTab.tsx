@@ -25,7 +25,6 @@ import {
   List,
   Modal,
   Popover,
-  Progress,
   SideSheet,
   Space,
   Switch,
@@ -295,14 +294,6 @@ export default function TaskListTab({
   const hashlessRemote = remote.hash_available === false;
   const driverLabel = DRIVER_META[remote.driver]?.label ?? remote.driver;
 
-  const activeTransferByTask = useMemo(() => {
-    const map = new Map<string, ActiveTransfer>();
-    for (const transfer of activeTransfers) {
-      if (!map.has(transfer.task_id)) map.set(transfer.task_id, transfer);
-    }
-    return map;
-  }, [activeTransfers]);
-
   const progressByTask = useMemo(() => {
     const map = new Map<string, { done: number; total: number }>();
     for (const batch of taskProgress) {
@@ -317,55 +308,13 @@ export default function TaskListTab({
   const scanProgress = useTaskScanProgress(tasks);
 
   const renderTaskActivity = (task: SyncTaskItem) => {
-    const isRunning = ['running', 'scanning', 'diffing'].includes(task.status);
-    if (!isRunning) return <TaskSyncError task={task} />;
-    const scan = scanProgress.data?.scan_progress?.[task.id];
-    if (isScanActive(task.status) && scan) {
-      return <TaskScanActivity scan={scan} sampledAt={scanProgress.dataUpdatedAt} />;
-    }
-    const transfer = activeTransferByTask.get(task.id);
-    const progress = progressByTask.get(task.id);
-    if (!transfer && !progress?.total) {
-      const label =
-        task.status === 'scanning'
-          ? '正在扫描本地与云端目录…'
-          : task.status === 'diffing'
-            ? '正在比对变更…'
-            : '正在准备同步…';
-      return (
-        <Text size="small" type="tertiary">
-          {label}
-        </Text>
-      );
-    }
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, width: '100%' }}>
-        {progress && progress.total > 0 && (
-          <>
-            <Progress
-              percent={Math.min(100, Math.floor((progress.done / progress.total) * 100))}
-              showInfo={false}
-              size="small"
-              aria-label="本轮文件同步总进度"
-            />
-            <Text size="small" type="secondary">
-              已同步 {progress.done.toLocaleString()} / {progress.total.toLocaleString()} 个文件
-            </Text>
-          </>
-        )}
-        {transfer && (
-          <Text
-            size="small"
-            type="tertiary"
-            className="cs-mono"
-            ellipsis={{ showTooltip: true }}
-            style={{ display: 'block', maxWidth: '100%' }}
-          >
-            {transfer.rel_path}
-          </Text>
-        )}
-      </div>
-    );
+    if (!isScanActive(task.status) && task.status !== 'running') return <TaskSyncError task={task} />;
+    return <TaskScanActivity
+      scan={scanProgress.data?.scan_progress?.[task.id]}
+      sampledAt={scanProgress.dataUpdatedAt}
+      status={task.status}
+      transfer={progressByTask.get(task.id)}
+    />;
   };
 
   const renderLocalScan = (task: SyncTaskItem) =>
@@ -694,7 +643,7 @@ export default function TaskListTab({
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Space spacing={5}>
-              {renderStatusTag(record, statusLabel, tone)}
+              {!isScanActive(status) && status !== 'running' && renderStatusTag(record, statusLabel, tone)}
               {record.audit_running && (
                 <Tag size="small" color="blue" type="light">
                   哈希校验中
@@ -975,15 +924,13 @@ export default function TaskListTab({
       )}
 
       <Card
-        header={
-          <Space wrap spacing={12}>
-            <Button size="small" theme="solid" type="primary" icon={<IconPlus />} onClick={onCreateTask}>
-              创建任务
-            </Button>
-            {showDragHandles && <Text size="small" type="tertiary">拖动排序，靠前优先同步</Text>}
+        header={isMobile ? (
+          <Space align="center" spacing={8}>
+            <Text strong>任务列表</Text>
+            <Button size="small" type="primary" icon={<IconPlus />} onClick={onCreateTask} aria-label="新建任务" />
           </Space>
-        }
-        headerLine
+        ) : undefined}
+        headerLine={isMobile}
         headerStyle={{ padding: '10px 14px' }}
         bodyStyle={{ padding: 0 }}
       >
@@ -1063,7 +1010,7 @@ export default function TaskListTab({
                             <Tag size="small" color={isMirrorMode(record.mode) ? 'orange' : 'grey'} type="light">
                               {SYNOLOGY_MODE_LABELS[record.mode]?.short ?? record.mode}
                             </Tag>
-                            {renderStatusTag(
+                            {!isScanActive(record.status) && record.status !== 'running' && renderStatusTag(
                               record,
                               record.status === 'paused' && record.enabled
                                 ? '已暂停（已启用）'

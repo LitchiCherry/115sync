@@ -27,6 +27,7 @@ type TaskScanProgress struct {
 	Step      string           `json:"comparison_step,omitempty"`
 	Checking  string           `json:"checking_path,omitempty"`
 	Verified  int              `json:"verified_files"`
+	VerifyTotal int            `json:"verification_total,omitempty"`
 	Local     ScanSideProgress `json:"local"`
 	Remote    ScanSideProgress `json:"remote"`
 }
@@ -129,6 +130,14 @@ func remoteListingContext(ctx context.Context, dir string) context.Context {
 		progress.Remote.LastName = update.LastName
 		progress.Remote.File = ""
 	})
+}
+
+func reportVerificationTotal(ctx context.Context, total int) {
+	if progress, ok := ctx.Value(scanProgressKey{}).(*scanProgress); ok {
+		progress.mu.Lock()
+		progress.VerifyTotal = total
+		progress.mu.Unlock()
+	}
 }
 
 func reportComparison(ctx context.Context, step, path string, verified int) {

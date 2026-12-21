@@ -12,7 +12,6 @@ import {
 import {
   IconArrowDown,
   IconArrowUp,
-  IconSync,
   IconTickCircle,
 } from '@douyinfe/semi-icons';
 import {
@@ -187,13 +186,6 @@ export default function ActivityPopover({
       type="tertiary"
       className={`cs-activity-trigger${isCompact ? ' is-compact' : ''}${open ? ' is-open' : ''}`}
       onClick={isMobile ? () => setOpen(true) : undefined}
-      icon={
-        isSyncing ? (
-          <IconSync size="small" spin style={{ color: 'var(--semi-color-primary)' }} />
-        ) : (
-          <IconTickCircle size="small" style={{ color: 'var(--semi-color-success)' }} />
-        )
-      }
       aria-label="查看实时活动与传输状态"
     >
       <span className="cs-activity-speeds cs-mono">

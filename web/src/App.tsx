@@ -1466,6 +1466,14 @@ export default function App() {
                 <header className="cs-console-header">
                   <div className="cs-console-heading">
                     <h1>{consolePages.find((page) => page.key === activeTab)?.title}</h1>
+                    {activeTab === 'tasks' && (
+                      <Tooltip content="新建任务">
+                        <Button size="small" type="primary" icon={<IconPlus />} aria-label="新建任务" onClick={() => {
+                          setEditingTask(null);
+                          setTaskModalOpen(true);
+                        }} />
+                      </Tooltip>
+                    )}
                     <span title={selectedRemote.name}>{selectedRemote.name}</span>
                   </div>
                   <div className="cs-tab-bar-actions">
@@ -1523,18 +1531,7 @@ export default function App() {
                         aria-label="刷新"
                       />
                     </Tooltip>
-                    <Button
-                      size="small"
-                      theme="solid"
-                      type="primary"
-                      icon={<IconPlus />}
-                      onClick={() => {
-                        setEditingTask(null);
-                        setTaskModalOpen(true);
-                      }}
-                    >
-                      新建任务
-                    </Button>
+
                   </div>
                 </header>
               )}

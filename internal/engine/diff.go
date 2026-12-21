@@ -797,7 +797,7 @@ func checkDeleteGuards(res *DiffResult, baseMap map[string]BaselineEntry, delFil
 		}
 	}
 
-	if !opts.BypassMassDeleteGuard && res.BaselineFileCount > 0 {
+	if !opts.DisableDeleteGuards && !opts.BypassMassDeleteGuard && res.BaselineFileCount > 0 {
 		localRatio := float64(res.LocalDeleteCount) / float64(res.BaselineFileCount)
 		remoteRatio := float64(res.RemoteDeleteCount) / float64(res.BaselineFileCount)
 		localTrip := res.LocalDeleteCount >= opts.MassDeleteMinCount && localRatio >= opts.MassDeleteThreshold

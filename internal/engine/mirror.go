@@ -263,6 +263,7 @@ func verifyMirrorFiles(ctx context.Context, root *os.Root, backend provider.Back
 	for rel, reason := range opts.Quarantine {
 		quarantine[pathKey(rel, fold)] = reason
 	}
+	candidates := make([]string, 0)
 	for rel, loc := range local {
 		if isQuarantinedRelPath(pathKey(rel, fold), quarantine) {
 			continue
@@ -274,6 +275,14 @@ func verifyMirrorFiles(ctx context.Context, root *os.Root, backend provider.Back
 		if !transformed && loc.Size != rem.Size {
 			continue
 		}
+		candidates = append(candidates, rel)
+	}
+	reportVerificationTotal(ctx, len(candidates))
+	for _, rel := range candidates {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		loc, rem := local[rel], remote[rel]
 		algo := provider.HashAlgo(rem.HashAlgo)
 		sum := rem.Hash
 		if transformed || sum == "" || !isSupportedHashAlgo(algo) {

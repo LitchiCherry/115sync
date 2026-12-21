@@ -66,3 +66,32 @@ func TestDisableDeleteGuardsBypassesMirrorGuards(t *testing.T) {
 		}
 	})
 }
+
+func TestDisableDeleteGuardsBypassesMirrorMassDeleteGuard(t *testing.T) {
+	for _, mode := range []SyncMode{ModeMirrorUpload, ModeMirrorDownload} {
+		t.Run(string(mode), func(t *testing.T) {
+			local := map[string]LocalEntry{"keep.txt": locFile("keep.txt", 10, 100, "same", 1)}
+			remote := map[string]RemoteEntry{"keep.txt": remFile("keep.txt", 10, 100, "same", "keep")}
+			for i := 0; i < 100; i++ {
+				p := fmt.Sprintf("archive/f%03d.txt", i)
+				if mode == ModeMirrorUpload {
+					remote[p] = remFile(p, 10, 100, "old", p)
+				} else {
+					local[p] = locFile(p, 10, 100, "old", uint64(i+2))
+				}
+			}
+			opts := defaultTestOpts()
+			opts.Mode = mode
+			opts.MassDeleteMinCount = 50
+			opts.MassDeleteThreshold = 0.5
+			if got := ComputeDiff(nil, local, remote, opts); !got.CircuitOpen {
+				t.Fatal("expected mirror deletion guard with protection enabled")
+			}
+			opts.DisableDeleteGuards = true
+			got := ComputeDiff(nil, local, remote, opts)
+			if got.CircuitOpen || got.LocalDeleteCount+got.RemoteDeleteCount != 100 {
+				t.Fatalf("disabled guard must preserve planned counts and avoid a circuit: %+v", got)
+			}
+		})
+	}
+}

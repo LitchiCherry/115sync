@@ -551,7 +551,7 @@ func (s *Scheduler) ReloadTasks(ctx context.Context) error {
 			tr = &taskRuntime{
 				spec:                spec,
 				paused:              spec.Status == StatusPaused,
-				circuitOpen:         spec.Status == StatusCircuitOpen,
+				circuitOpen:         spec.Status == StatusCircuitOpen && !spec.DeleteGuardDisabled,
 				authExpired:         spec.Status == StatusAuthExpired,
 				lastFullAt:          lastFull,
 				hasCompletedFull:    spec.LastFullScanAt > 0,
@@ -569,7 +569,7 @@ func (s *Scheduler) ReloadTasks(ctx context.Context) error {
 			if scanScopeChanged(tr.spec, spec) {
 				tr.markScanScopeChanged()
 			}
-			if !tr.running && tr.finalization == nil && tr.circuitOpen && spec.Status != StatusCircuitOpen {
+			if !tr.running && tr.finalization == nil && tr.circuitOpen && (spec.Status != StatusCircuitOpen || spec.DeleteGuardDisabled) {
 				tr.circuitOpen = false
 				tr.clearDeletePlan()
 			}
@@ -1225,7 +1225,7 @@ func (s *Scheduler) loadTaskLocked(ctx context.Context, taskID string) (*taskRun
 		}
 		tr = &taskRuntime{
 			paused:              spec.Status == StatusPaused,
-			circuitOpen:         spec.Status == StatusCircuitOpen,
+			circuitOpen:         spec.Status == StatusCircuitOpen && !spec.DeleteGuardDisabled,
 			authExpired:         spec.Status == StatusAuthExpired,
 			lastFullAt:          lastFull,
 			hasCompletedFull:    spec.LastFullScanAt > 0,
@@ -1239,6 +1239,10 @@ func (s *Scheduler) loadTaskLocked(ctx context.Context, taskID string) (*taskRun
 		s.tasks[taskID] = tr
 	} else if scanScopeChanged(tr.spec, spec) {
 		tr.markScanScopeChanged()
+	}
+	if !tr.running && tr.finalization == nil && tr.circuitOpen && (spec.DeleteGuardDisabled || spec.Status != StatusCircuitOpen) {
+		tr.circuitOpen = false
+		tr.clearDeletePlan()
 	}
 	if !tr.running {
 		tr.resumePending = !spec.Mode.IsMirror() && hasResumableActions(ctx, s.store, spec.ID)

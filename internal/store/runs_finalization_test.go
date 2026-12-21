@@ -209,3 +209,23 @@ func TestRecoverInterruptedRunsPreservesControlStatesAndClearsCursor(t *testing.
 		t.Fatalf("repeat interrupted run recovery = %d, %v", count, err)
 	}
 }
+
+func TestRecoverInterruptedRunsClearsDisabledDeleteGuard(t *testing.T) {
+	ctx := t.Context()
+	s, cipher := openTestStore(t)
+	_, task := seedRemoteAndTask(t, s, cipher, "remote-disabled-guard", "task-disabled-guard")
+	task.DeleteGuardDisabled = true
+	if err := s.UpdateTask(ctx, task); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateTaskStatus(ctx, task.ID, "circuit_open", "stale deletion warning"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RecoverInterruptedRuns(ctx); err != nil {
+		t.Fatal(err)
+	}
+	actual, err := s.GetTask(ctx, task.ID)
+	if err != nil || actual.Status != "idle" || actual.LastError != "" || !actual.DeleteGuardDisabled {
+		t.Fatalf("unexpected recovered task: %+v, %v", actual, err)
+	}
+}

@@ -44,7 +44,7 @@ try {
     await page.route('**/api/v1/transfers/active', route => route.fulfill({json:{data:{
       scan_progress:{mirror:{
         started_at:'2026-12-19T08:30:00Z', comparison_step:'核验本地文件',
-        checking_path:checked === 12 ? '影视/样片.mkv' : '影视/下一部.mkv', verified_files:checked,
+        checking_path:checked === 12 ? '影视/样片.mkv' : '影视/下一部.mkv', verified_files:checked, verification_total:40,
         local:{directory:'影视',file:'影视/样片.mkv',dirs:3,files:20,listing:false},
         remote:{directory:'影视',file:'影视/样片.mkv',dirs:2,files:18,listing:true,
           wait:{reason:'等待 115 接口响应',since:new Date(Date.now()-12000).toISOString(),deadline:new Date(Date.now()+48000).toISOString()}},
@@ -61,12 +61,12 @@ try {
     }
     assert.equal(await page.locator('.os-provider').count(), 1);
     await page.evaluate(()=>window.renderComparison());
-    await page.getByText(/已核验 12 个文件/).waitFor();
+    await page.getByText(/12 \/ 40 个文件/).waitFor();
     await page.getByText(/等待 115 接口响应.*已等.*剩余约/).waitFor();
-    await page.getByText('影视/样片.mkv', {exact:true}).waitFor();
+    assert.equal(await page.getByText('影视/样片.mkv', {exact:true}).count(), 0);
     checked = 13;
-    await page.getByText(/已核验 13 个文件/).waitFor();
-    await page.getByText('影视/下一部.mkv', {exact:true}).waitFor();
+    await page.getByText(/13 \/ 40 个文件/).waitFor();
+    await page.getByText('比对核验 · 32%', {exact:true}).waitFor();
     await page.screenshot({path:'/tmp/provider-comparison-'+width+'.png',fullPage:true});
     await page.route('**/api/v1/system/health', route => route.fulfill({json:{data:{tasks:[
       {task_id:'mirror',status:'diffing',enabled:true,consecutive_failures:0,pending_count:0},
@@ -78,7 +78,7 @@ try {
     await page.getByText('任务运行', {exact:true}).waitFor();
     await page.getByText('需要处理', {exact:true}).waitFor();
     assert.equal(await page.getByText('同步任务队列', {exact:true}).count(), 0);
-    assert.equal(await page.getByText(/已核验 13 个文件/).count(), 0);
+    assert.equal(await page.getByText(/13 \/ 40 个文件/).count(), 0);
     await page.screenshot({path:'/tmp/provider-overview-'+width+'.png',fullPage:true});
     await page.route('**/api/v1/remotes', route => route.fulfill({json:{data:[
       {id:'115',name:'测试 115 网盘',driver:'pan115',status:'ready',config:{},last_error:''},
@@ -112,8 +112,9 @@ try {
       }
       await nav.getByRole('button', {name:/任务列表/}).click();
       await page.getByRole('heading', {name:'任务列表', exact:true}).waitFor();
-      await page.getByText('已同步 20 / 100 个文件', {exact:true}).waitFor();
-      await page.getByText('示例/当前文件.mkv', {exact:true}).waitFor();
+      await page.getByText('20 / 100 个文件', {exact:true}).waitFor();
+      assert.equal(await page.getByText('示例/当前文件.mkv', {exact:true}).count(), 0);
+      assert.equal(await page.getByRole('button', {name:'新建任务',exact:true}).count(), 1);
       assert.equal(await nav.getByRole('button', {name:/任务列表/}).getAttribute('aria-current'), 'page');
       if (width === 1280) {
         await page.screenshot({path:'/tmp/115sync-tasks.jpg',quality:78});

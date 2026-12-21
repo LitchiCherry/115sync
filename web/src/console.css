@@ -268,3 +268,81 @@ body[theme-mode='dark'] .cs-console {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.cs-task-milestones {
+  min-width: 0;
+  width: 100%;
+  display: grid;
+  gap: 8px;
+}
+
+.cs-task-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.cs-task-steps li {
+  min-width: 0;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  text-align: center;
+  color: var(--semi-color-text-2);
+  font-size: 12px;
+  grid-template-rows: minmax(2.7em, auto) 21px auto;
+}
+
+.cs-task-steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 100%;
+  top: calc(2.7em + 14px);
+  height: 1px;
+  background: var(--console-line);
+}
+
+.cs-task-steps li.is-complete,
+.cs-task-steps li.is-complete::after {
+  color: var(--semi-color-success);
+}
+
+.cs-task-steps li.is-complete::after {
+  background: currentColor;
+}
+
+.cs-task-steps li.is-current {
+  color: var(--console-accent);
+}
+
+.cs-task-step-mark {
+  z-index: 1;
+  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  background: var(--console-panel);
+  border: 1px solid currentColor;
+}
+
+.cs-task-scan-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cs-task-scan-side {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--console-panel);
+  border: 1px solid var(--console-line);
+}

@@ -195,6 +195,11 @@ func (s *Store) RecoverInterruptedRuns(ctx context.Context) (int64, error) {
 	}
 	defer tx.Rollback()
 
+	if _, err := tx.ExecContext(ctx, `UPDATE sync_tasks SET status = 'idle', last_error = '', updated_at = ?
+		WHERE status = 'circuit_open' AND delete_guard_disabled = 1`, now); err != nil {
+		return 0, fmt.Errorf("clear disabled deletion guards: %w", err)
+	}
+
 	// Identify tasks and runs whose interrupted actions carry step checkpoints.
 	resumableTasks, resumableRuns, err := resumableCheckpointOwners(ctx, tx)
 	if err != nil {

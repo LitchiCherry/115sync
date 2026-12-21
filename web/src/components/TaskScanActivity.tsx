@@ -14,7 +14,7 @@ export function useTaskScanProgress(tasks: SyncTaskItem[]) {
   return useQuery({
     queryKey: ['active-scan-progress'],
     queryFn: api.getActiveTransfers,
-    enabled: tasks.some((task) => isScanActive(task.status)),
+    enabled: tasks.some((task) => isScanActive(task.status) || task.status === 'running'),
     refetchInterval: 1000,
   });
 }
@@ -34,48 +34,58 @@ export function ScanWaitStatus({ wait, sampledAt }: { wait: ScanWait; sampledAt:
 function ScanSide({ label, side, sampledAt }: { label: string; side: ScanSideProgress; sampledAt: number }) {
   const wait = side.wait;
   const idle = side.updated_at ? Math.max(0, Math.floor((sampledAt - Date.parse(side.updated_at)) / 1000)) : 0;
-  const location = side.directory || '/';
-  const item = side.last_name || side.file;
   return (
-    <div style={{ minWidth: 0 }}>
-      <Text size="small" type="secondary">
-        {label} · {side.dirs} 个目录 · {side.files} 个文件
-        {side.done ? ' · 扫描完成' : side.page ? ` · ${side.phase}第 ${side.page} 页` : side.listing && !wait ? ' · 等待目录数据' : ''}
-      </Text>
-      <Text
-        size="small"
-        type="tertiary"
-        className="cs-mono"
-        ellipsis={{ showTooltip: true }}
-        style={{ display: 'block' }}
-      >
-        {location}{item ? ` · ${item}` : ''}
-      </Text>
+    <div className="cs-task-scan-side">
+      <Text strong size="small">{label}</Text>
+      <Text size="small" type="secondary">{side.dirs.toLocaleString()} 个目录</Text>
+      <Text size="small" type="secondary">{side.files.toLocaleString()} 个文件</Text>
       {wait && <ScanWaitStatus wait={wait} sampledAt={sampledAt} />}
       {!side.done && !wait && idle >= 15 && (
         <Text size="small" type="warning" style={{ display: 'block' }}>
-          {idle} 秒无新进度 · 上方为最近读到的路径
+          {idle} 秒无新进度
         </Text>
       )}
     </div>
   );
 }
 
-export function TaskScanActivity({ scan, sampledAt }: { scan: TaskScanProgress; sampledAt: number }) {
-  const elapsed = Math.max(0, Math.floor((sampledAt - Date.parse(scan.started_at)) / 1000));
+export function TaskScanActivity({
+  scan, sampledAt, status = scan?.comparison_step ? 'diffing' : 'scanning', transfer,
+}: {
+  scan?: TaskScanProgress;
+  sampledAt: number;
+  status?: string;
+  transfer?: { done: number; total: number };
+}) {
+  const current = status === 'running' ? 2 : status === 'diffing' ? 1 : 0;
+  const total = current === 1 ? scan?.verification_total : current === 2 ? transfer?.total : undefined;
+  const done = current === 1 ? scan?.verified_files : current === 2 ? transfer?.done : undefined;
+  const percent = total && done !== undefined ? Math.min(100, Math.floor(done / total * 100)) : undefined;
+
   return (
-    <div style={{ display: 'grid', gap: 4, minWidth: 0, width: '100%' }}>
-      <Text size="small" type="tertiary">
-        {scan.comparison_step ? `${scan.comparison_step} · 已核验 ${scan.verified_files ?? 0} 个文件` : '扫描目录'}
-        {' · '}已用时 {elapsed} 秒
-      </Text>
-      {scan.checking_path && (
-        <Text size="small" className="cs-mono" ellipsis={{ showTooltip: true }} style={{ display: 'block' }}>
-          {scan.checking_path}
-        </Text>
+    <div className="cs-task-milestones">
+      <ol className="cs-task-steps" aria-label="本轮同步阶段">
+        {['扫描', '比对核验', '同步'].map((label, index) => {
+          const active = current === index;
+          return (
+            <li key={label} className={index < current ? 'is-complete' : active ? 'is-current' : ''} aria-current={active ? 'step' : undefined}>
+              <strong>{label}{active && percent !== undefined ? ` · ${percent}%` : ''}</strong>
+              <span className="cs-task-step-mark" aria-label={index < current ? '已完成' : undefined}>{index < current ? '✓' : index + 1}</span>
+              {active && done !== undefined && (
+                <Text size="small" type="secondary">
+                  {total ? `${done.toLocaleString()} / ${total.toLocaleString()} 个文件` : `已核验 ${done.toLocaleString()} 个文件`}
+                </Text>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {scan && (
+        <div className="cs-task-scan-sides">
+          <ScanSide label="本地目录" side={scan.local} sampledAt={sampledAt} />
+          <ScanSide label="115 云端目录" side={scan.remote} sampledAt={sampledAt} />
+        </div>
       )}
-      <ScanSide label="本地" side={scan.local} sampledAt={sampledAt} />
-      <ScanSide label="云端" side={scan.remote} sampledAt={sampledAt} />
     </div>
   );
 }
