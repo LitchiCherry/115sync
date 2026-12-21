@@ -23,7 +23,7 @@ jobs:
       - run: make web
       - name: Frontend regression tests
         run: npm test --prefix web
-      - name: Compile and test 115 directory scanning and mirror safety
+      - name: Compile and test 115 directory scanning and mirror deletion protection
         run: |
           go test ./internal/store ./internal/api ./internal/provider/pan115 -run 'TestPan115|TestCookieTree|TestRecoverInterruptedRunsClearsDisabledDeleteGuard' -count=1
           go test ./internal/provider -run '^$'

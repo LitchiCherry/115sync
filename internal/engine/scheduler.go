@@ -1240,7 +1240,7 @@ func (s *Scheduler) loadTaskLocked(ctx context.Context, taskID string) (*taskRun
 	} else if scanScopeChanged(tr.spec, spec) {
 		tr.markScanScopeChanged()
 	}
-	if !tr.running && tr.finalization == nil && tr.circuitOpen && (spec.DeleteGuardDisabled || spec.Status != StatusCircuitOpen) {
+	if !tr.running && tr.finalization == nil && tr.circuitOpen && spec.DeleteGuardDisabled {
 		tr.circuitOpen = false
 		tr.clearDeletePlan()
 	}
