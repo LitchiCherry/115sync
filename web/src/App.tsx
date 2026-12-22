@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   Card,
-  Divider,
   Dropdown,
   Layout,
   List,
@@ -847,302 +846,301 @@ export default function App() {
 
   const renderSidebarContent = (inDrawer: boolean) => (
     <>
-      {inDrawer && (
-        <div className="cs-sidebar-utility-row">
-          <Button
-            size="small"
-            theme="borderless"
-            type="tertiary"
-            icon={<IconClose />}
-            onClick={() => setMobileDrawerOpen(false)}
-            aria-label="关闭连接抽屉"
-          />
-        </div>
-      )}
-      <div className="cs-sidebar-list" role="listbox" aria-label="云端连接列表">
-        <List
-          size="small"
-          split={false}
-          dataSource={remotes}
-          renderItem={(remote) => {
-            const rTasks = tasksByRemote.get(remote.id) ?? [];
-            const rConflicts = conflictCountByRemote.get(remote.id) ?? 0;
-            const health = summarizeRemoteHealth(remote, rTasks, activeTaskIds, rConflicts, pendingByRemote.get(remote.id));
-            const isActive = selectedRemote?.id === remote.id;
-
-            return (
-              <List.Item
-                key={remote.id}
-                className={`cs-conn-item ${isActive ? 'cs-conn-item-active' : ''}`}
-                onClick={() => {
-                  if (remote.id !== selectedRemote?.id) {
-                    confirmDiscard(() => {
-                      setSettingsDirty(false);
-                      setScheduleDirty(false);
-                      setSelectedRemoteId(remote.id);
-                    });
-                  }
-                  if (inDrawer) setMobileDrawerOpen(false);
-                }}
-                header={
-                  <ProviderIcon
-                    driver={remote.driver}
-                    vendor={remote.config?.vendor}
-                    size="sm"
-                    framed
-                  />
-                }
-                main={
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 6,
-                      }}
-                    >
-                      <Text
-                        strong={isActive}
-                        ellipsis={{ showTooltip: false }}
-                        style={{ color: 'var(--semi-color-text-0)' }}
-                      >
-                        {remote.name}
-                      </Text>
-                      <Space spacing={4} style={{ flexShrink: 0 }}>
-                        {remote.crypt_enabled && (
-                          <Tooltip content="已启用 rclone crypt 数据加密" position="top">
-                            <IconLock
-                              size="extra-small"
-                              style={{ color: 'var(--semi-color-text-2)' }}
-                            />
-                          </Tooltip>
-                        )}
-                      </Space>
-                    </div>
-
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        marginTop: 2,
-                        fontSize: 'var(--fn-font-xs)',
-                        color: 'var(--semi-color-text-2)',
-                      }}
-                    >
-                      {health.label && (
-                        <>
-                          <Badge dot type={getBadgeTypeForStatus(health.tone)} />
-                          <span className="cs-truncate">{health.label}</span>
-                          <span>·</span>
-                        </>
-                      )}
-                      <span style={{ color: 'var(--semi-color-text-3)', flexShrink: 0 }}>
-                        {rTasks.length} 任务
-                      </span>
-                    </div>
-                  </div>
-                }
-              />
-            );
-          }}
-        />
-      </div>
-
-      <div className="cs-sidebar-top-actions">
-        <div className="cs-sidebar-primary-actions">
-          <Tooltip content="创建新云端连接" position="bottomLeft">
-            <span className="cs-sidebar-action-wrap">
-              <Button
-                block
-                size="default"
-                theme="solid"
-                type="primary"
-                className="cs-sidebar-btn-add"
-                icon={<IconPlus />}
-                onClick={() => {
-                  if (inDrawer) setMobileDrawerOpen(false);
-                  openWizard(null);
-                }}
-                aria-label="创建新连接"
-              >
-                添加
-              </Button>
-            </span>
-          </Tooltip>
-
-          <Popconfirm
-            title={`移除连接「${selectedRemote?.name ?? ''}」？`}
-            content="将移除此云端连接及其全部同步任务（不会删除 NAS 本地或云端已有文件）。"
-            okText="确认移除连接"
-            okType="danger"
-            cancelText="保留"
-            disabled={!selectedRemote || unlinking}
-            onConfirm={async () => {
-              await handleUnlinkSelected();
-              if (inDrawer) setMobileDrawerOpen(false);
-            }}
-          >
-            <span className="cs-sidebar-action-wrap">
-              <Tooltip content="移除选中的云端连接" position="bottom">
-                <span className="cs-sidebar-action-wrap">
-                  <Button
-                    block
-                    size="default"
-                    theme="light"
-                    type="danger"
-                    className="cs-sidebar-btn-unlink"
-                    icon={<IconUnlink />}
-                    disabled={!selectedRemote}
-                    loading={unlinking}
-                    aria-label="移除连接"
-                  >
-                    移除
-                  </Button>
-                </span>
-              </Tooltip>
-            </span>
-          </Popconfirm>
-        </div>
-      </div>
-
-      {!inDrawer && selectedRemote && (
-        <nav className="cs-console-nav" aria-label="连接导航">
-          {consolePages.map(({ key, title, icon: Icon }) => (
-            <button
-              key={key}
-              type="button"
-              aria-current={activeTab === key ? 'page' : undefined}
-              onClick={() => handleSwitchTab(key)}
-            >
-              <Icon />
-              <span>{title}</span>
-              {key === 'tasks' && <small>{selectedTasks.length}</small>}
-              {key === 'history' && selectedConflictCount > 0 && <small className="cs-console-attention">{selectedConflictCount}</small>}
-            </button>
-          ))}
-        </nav>
-      )}
-      {/* Bottom-Left Connection Utility Footer */}
-      <div className="cs-sidebar-footer cs-sidebar-footer-v2">
-        <Button block theme="borderless" type="tertiary" className="cs-sidebar-nav-btn" icon={<IconAlertTriangle />}
-          onClick={() => { if (inDrawer) setMobileDrawerOpen(false); setOperationsOpen(true); }}>
-          <span className="cs-sidebar-nav-btn-inner"><span>待处理中心</span>
-            {Boolean(pendingCenter?.count) && <Tag size="small" color="orange" type="light">{pendingCenter?.count}</Tag>}
-          </span>
-        </Button>
-        <Button
-          block
-          theme="borderless"
-          type="tertiary"
-          className="cs-sidebar-nav-btn"
-          icon={<IconHistory />}
-          onClick={() => {
-            if (inDrawer) setMobileDrawerOpen(false);
-            setGlobalHistoryOpen(true);
-          }}
-        >
-          全局历史
-        </Button>
-
-        <Button
-          block
-          theme="borderless"
-          type="tertiary"
-          className="cs-sidebar-nav-btn"
-          icon={<IconSetting />}
-          onClick={() => {
-            if (inDrawer) setMobileDrawerOpen(false);
-            setGlobalSettingsOpen(true);
-          }}
-        >
-          全局设置
-        </Button>
-
-        <Divider margin="6px" />
-
-        <div className="cs-sidebar-footer-util">
-          <Tooltip
-            content={
-              hasVisibleUpdate && updateInfo?.latest_version
-                ? `发现新版本 v${updateInfo.latest_version}，点击查看更新日志并下载`
-                : '查看版本与更新'
-            }
-            position="topLeft"
-          >
+      <div className="cs-sidebar-scroll">
+        {inDrawer && (
+          <div className="cs-sidebar-utility-row">
             <Button
               size="small"
               theme="borderless"
               type="tertiary"
-              className={`cs-sidebar-version cs-mono${hasVisibleUpdate ? ' has-update' : ''}`}
-              onClick={() => {
+              icon={<IconClose />}
+              onClick={() => setMobileDrawerOpen(false)}
+              aria-label="关闭连接抽屉"
+            />
+          </div>
+        )}
+        <div className="cs-sidebar-list" role="listbox" aria-label="云端连接列表">
+          <List
+            size="small"
+            split={false}
+            dataSource={remotes}
+            renderItem={(remote) => {
+              const rTasks = tasksByRemote.get(remote.id) ?? [];
+              const rConflicts = conflictCountByRemote.get(remote.id) ?? 0;
+              const health = summarizeRemoteHealth(remote, rTasks, activeTaskIds, rConflicts, pendingByRemote.get(remote.id));
+              const isActive = selectedRemote?.id === remote.id;
+  
+              return (
+                <List.Item
+                  key={remote.id}
+                  className={`cs-conn-item ${isActive ? 'cs-conn-item-active' : ''}`}
+                  onClick={() => {
+                    if (remote.id !== selectedRemote?.id) {
+                      confirmDiscard(() => {
+                        setSettingsDirty(false);
+                        setScheduleDirty(false);
+                        setSelectedRemoteId(remote.id);
+                      });
+                    }
+                    if (inDrawer) setMobileDrawerOpen(false);
+                  }}
+                  header={
+                    <ProviderIcon
+                      driver={remote.driver}
+                      vendor={remote.config?.vendor}
+                      size="sm"
+                      framed
+                    />
+                  }
+                  main={
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 6,
+                        }}
+                      >
+                        <Text
+                          strong={isActive}
+                          ellipsis={{ showTooltip: false }}
+                          style={{ color: 'var(--semi-color-text-0)' }}
+                        >
+                          {remote.name}
+                        </Text>
+                        <Space spacing={4} style={{ flexShrink: 0 }}>
+                          {remote.crypt_enabled && (
+                            <Tooltip content="已启用 rclone crypt 数据加密" position="top">
+                              <IconLock
+                                size="extra-small"
+                                style={{ color: 'var(--semi-color-text-2)' }}
+                              />
+                            </Tooltip>
+                          )}
+                        </Space>
+                      </div>
+  
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          marginTop: 2,
+                          fontSize: 'var(--fn-font-xs)',
+                          color: 'var(--semi-color-text-2)',
+                        }}
+                      >
+                        {health.label && (
+                          <>
+                            <Badge dot type={getBadgeTypeForStatus(health.tone)} />
+                            <span className="cs-truncate">{health.label}</span>
+                            <span>·</span>
+                          </>
+                        )}
+                        <span style={{ color: 'var(--semi-color-text-3)', flexShrink: 0 }}>
+                          {rTasks.length} 任务
+                        </span>
+                      </div>
+                    </div>
+                  }
+                />
+              );
+            }}
+          />
+        </div>
+  
+        <div className="cs-sidebar-top-actions">
+          <div className="cs-sidebar-primary-actions">
+            <Tooltip content="创建新云端连接" position="bottomLeft">
+              <span className="cs-sidebar-action-wrap">
+                <Button
+                  block
+                  size="default"
+                  theme="solid"
+                  type="primary"
+                  className="cs-sidebar-btn-add"
+                  icon={<IconPlus />}
+                  onClick={() => {
+                    if (inDrawer) setMobileDrawerOpen(false);
+                    openWizard(null);
+                  }}
+                  aria-label="创建新连接"
+                >
+                  添加
+                </Button>
+              </span>
+            </Tooltip>
+  
+            <Popconfirm
+              title={`移除连接「${selectedRemote?.name ?? ''}」？`}
+              content="将移除此云端连接及其全部同步任务（不会删除 NAS 本地或云端已有文件）。"
+              okText="确认移除连接"
+              okType="danger"
+              cancelText="保留"
+              disabled={!selectedRemote || unlinking}
+              onConfirm={async () => {
+                await handleUnlinkSelected();
                 if (inDrawer) setMobileDrawerOpen(false);
-                setUpdateModalOpen(true);
               }}
-              aria-label={versionButtonLabel}
             >
-              <span>{versionLabel}</span>
-              {hasVisibleUpdate && <Badge dot type="primary" />}
-            </Button>
-          </Tooltip>
-
-          <Space spacing={2} style={{ flexShrink: 0 }}>
-            <Dropdown
-              trigger="click"
-              position="topRight"
-              render={
-                <Dropdown.Menu>
-                  <Dropdown.Item
-                    icon={<IconPause />}
-                    disabled={remotes.length === 0 || bulkActionLoading}
-                    onClick={() => {
-                      if (inDrawer) setMobileDrawerOpen(false);
-                      void handlePauseAllRemotes();
-                    }}
-                  >
-                    暂停全部连接
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    icon={<IconPlay />}
-                    disabled={remotes.length === 0 || bulkActionLoading}
-                    onClick={() => {
-                      if (inDrawer) setMobileDrawerOpen(false);
-                      void handleResumeAllRemotes();
-                    }}
-                  >
-                    恢复全部连接
-                  </Dropdown.Item>
-                  {selectedRemote?.crypt_enabled && (
-                    <Dropdown.Item
-                      icon={<IconLock />}
-                      onClick={() => {
-                        if (inDrawer) setMobileDrawerOpen(false);
-                        if (selectedRemote) setCryptGuideRemote(selectedRemote);
-                      }}
+              <span className="cs-sidebar-action-wrap">
+                <Tooltip content="移除选中的云端连接" position="bottom">
+                  <span className="cs-sidebar-action-wrap">
+                    <Button
+                      block
+                      size="default"
+                      theme="light"
+                      type="danger"
+                      className="cs-sidebar-btn-unlink"
+                      icon={<IconUnlink />}
+                      disabled={!selectedRemote}
+                      loading={unlinking}
+                      aria-label="移除连接"
                     >
-                      查看 rclone 解密指南
-                    </Dropdown.Item>
-                  )}
-                </Dropdown.Menu>
-              }
-            >
-              <span>
-                <Tooltip content="全局操作" position="top">
-                  <Button
-                    size="small"
-                    theme="borderless"
-                    type="tertiary"
-                    icon={<IconMore />}
-                    loading={bulkActionLoading}
-                    aria-label="全局操作"
-                  />
+                      移除
+                    </Button>
+                  </span>
                 </Tooltip>
               </span>
-            </Dropdown>
-
-          </Space>
+            </Popconfirm>
+          </div>
         </div>
+  
+        {!inDrawer && selectedRemote && (
+          <nav className="cs-console-nav" aria-label="连接导航">
+            {consolePages.map(({ key, title, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
+                aria-current={activeTab === key ? 'page' : undefined}
+                onClick={() => handleSwitchTab(key)}
+              >
+                <Icon />
+                <span>{title}</span>
+                {key === 'tasks' && <small>{selectedTasks.length}</small>}
+                {key === 'history' && selectedConflictCount > 0 && <small className="cs-console-attention">{selectedConflictCount}</small>}
+              </button>
+            ))}
+          </nav>
+        )}
+        {/* Bottom-Left Connection Utility Footer */}
+        <div className="cs-sidebar-footer cs-sidebar-footer-v2">
+          <Button block theme="borderless" type="tertiary" className="cs-sidebar-nav-btn" icon={<IconAlertTriangle />}
+            onClick={() => { if (inDrawer) setMobileDrawerOpen(false); setOperationsOpen(true); }}>
+            <span className="cs-sidebar-nav-btn-inner"><span>待处理中心</span>
+              {Boolean(pendingCenter?.count) && <Tag size="small" color="orange" type="light">{pendingCenter?.count}</Tag>}
+            </span>
+          </Button>
+          <Button
+            block
+            theme="borderless"
+            type="tertiary"
+            className="cs-sidebar-nav-btn"
+            icon={<IconHistory />}
+            onClick={() => {
+              if (inDrawer) setMobileDrawerOpen(false);
+              setGlobalHistoryOpen(true);
+            }}
+          >
+            全局历史
+          </Button>
+  
+          <Button
+            block
+            theme="borderless"
+            type="tertiary"
+            className="cs-sidebar-nav-btn"
+            icon={<IconSetting />}
+            onClick={() => {
+              if (inDrawer) setMobileDrawerOpen(false);
+              setGlobalSettingsOpen(true);
+            }}
+          >
+            全局设置
+          </Button>
+        </div>
+      </div>
+
+      <div className="cs-sidebar-footer-util">
+        <Space spacing={2} style={{ flexShrink: 0 }}>
+          <Dropdown
+            trigger="click"
+            position="topRight"
+            render={
+              <Dropdown.Menu>
+                <Dropdown.Item
+                  icon={<IconPause />}
+                  disabled={remotes.length === 0 || bulkActionLoading}
+                  onClick={() => {
+                    if (inDrawer) setMobileDrawerOpen(false);
+                    void handlePauseAllRemotes();
+                  }}
+                >
+                  暂停全部连接
+                </Dropdown.Item>
+                <Dropdown.Item
+                  icon={<IconPlay />}
+                  disabled={remotes.length === 0 || bulkActionLoading}
+                  onClick={() => {
+                    if (inDrawer) setMobileDrawerOpen(false);
+                    void handleResumeAllRemotes();
+                  }}
+                >
+                  恢复全部连接
+                </Dropdown.Item>
+                {selectedRemote?.crypt_enabled && (
+                  <Dropdown.Item
+                    icon={<IconLock />}
+                    onClick={() => {
+                      if (inDrawer) setMobileDrawerOpen(false);
+                      if (selectedRemote) setCryptGuideRemote(selectedRemote);
+                    }}
+                  >
+                    查看 rclone 解密指南
+                  </Dropdown.Item>
+                )}
+              </Dropdown.Menu>
+            }
+          >
+            <span>
+              <Tooltip content="全局操作" position="top">
+                <Button
+                  size="small"
+                  theme="borderless"
+                  type="tertiary"
+                  icon={<IconMore />}
+                  loading={bulkActionLoading}
+                  aria-label="全局操作"
+                />
+              </Tooltip>
+            </span>
+          </Dropdown>
+
+        </Space>
+        <Tooltip
+          content={
+            hasVisibleUpdate && updateInfo?.latest_version
+              ? `发现新版本 v${updateInfo.latest_version}，点击查看更新日志并下载`
+              : '查看版本与更新'
+          }
+          position="topLeft"
+        >
+          <Button
+            size="small"
+            theme="borderless"
+            type="tertiary"
+            className={`cs-sidebar-version cs-mono${hasVisibleUpdate ? ' has-update' : ''}`}
+            onClick={() => {
+              if (inDrawer) setMobileDrawerOpen(false);
+              setUpdateModalOpen(true);
+            }}
+            aria-label={versionButtonLabel}
+          >
+            <span>{versionLabel}</span>
+            {hasVisibleUpdate && <Badge dot type="primary" />}
+          </Button>
+        </Tooltip>
       </div>
     </>
   );

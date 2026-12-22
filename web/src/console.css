@@ -63,8 +63,23 @@ body[theme-mode='dark'] .cs-console {
   border-color: var(--console-line);
 }
 
-.cs-console .cs-sidebar > .semi-layout-sider-children {
+.cs-console .cs-sidebar-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+}
+
+.cs-console .cs-sidebar-footer-util {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 10px env(safe-area-inset-bottom, 0px);
+  border-top: 1px solid var(--console-line);
+  background: var(--console-panel);
+}
+
+.cs-console .cs-mobile-drawer-inner .cs-sidebar-footer-v2 {
+  height: auto;
+  padding: 8px 10px 10px;
 }
 
 .cs-console .cs-sidebar-list {
@@ -345,4 +360,36 @@ body[theme-mode='dark'] .cs-console {
   border-radius: 8px;
   background: var(--console-panel);
   border: 1px solid var(--console-line);
+}
+
+.cs-task-scan-group {
+  min-width: 0;
+}
+
+.cs-task-scan-status {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin-top: 5px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--console-muted);
+}
+
+.cs-task-scan-status .is-done {
+  color: var(--semi-color-success);
+}
+
+.cs-task-scan-status .is-scanning {
+  color: var(--console-accent);
+  animation: cs-scan-pulse 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes cs-scan-pulse {
+  from { opacity: 1; }
+  to { opacity: 0.42; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-task-scan-status .is-scanning { animation: none; }
 }

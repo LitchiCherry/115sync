@@ -19,41 +19,29 @@ export function useTaskScanProgress(tasks: SyncTaskItem[]) {
   });
 }
 
-type ScanWait = NonNullable<ScanSideProgress['wait']>;
-
-export function ScanWaitStatus({ wait, sampledAt }: { wait: ScanWait; sampledAt: number }) {
-  const waitingSeconds = Math.max(0, Math.floor((sampledAt - Date.parse(wait.since)) / 1000));
-  const remaining = wait.deadline ? Math.max(0, Math.ceil((Date.parse(wait.deadline) - sampledAt) / 1000)) : null;
+function ScanSide({ label, side }: { label: string; side: ScanSideProgress }) {
   return (
-    <Text size="small" type={waitingSeconds >= 10 ? 'warning' : 'tertiary'} style={{ display: 'block', overflowWrap: 'anywhere' }}>
-      {wait.reason} · 已等 {waitingSeconds} 秒{remaining === null ? '' : ` · 剩余约 ${remaining} 秒`}
-    </Text>
-  );
-}
-
-function ScanSide({ label, side, sampledAt }: { label: string; side: ScanSideProgress; sampledAt: number }) {
-  const wait = side.wait;
-  const idle = side.updated_at ? Math.max(0, Math.floor((sampledAt - Date.parse(side.updated_at)) / 1000)) : 0;
-  return (
-    <div className="cs-task-scan-side">
-      <Text strong size="small">{label}</Text>
-      <Text size="small" type="secondary">{side.dirs.toLocaleString()} 个目录</Text>
-      <Text size="small" type="secondary">{side.files.toLocaleString()} 个文件</Text>
-      {wait && <ScanWaitStatus wait={wait} sampledAt={sampledAt} />}
-      {!side.done && !wait && idle >= 15 && (
-        <Text size="small" type="warning" style={{ display: 'block' }}>
-          {idle} 秒无新进度
-        </Text>
-      )}
+    <div className="cs-task-scan-group">
+      <section className="cs-task-scan-side" aria-label={label}>
+        <Text strong size="small">{label}</Text>
+        <Text size="small" type="secondary">{side.dirs.toLocaleString()} 个目录</Text>
+        <Text size="small" type="secondary">{side.files.toLocaleString()} 个文件</Text>
+      </section>
+      <div className="cs-task-scan-status">
+        <span className={side.done ? 'is-done' : 'is-scanning'}>{side.done ? '扫描完成' : '扫描中'}</span>
+        {side.done && side.finished_at ? (
+          <time dateTime={side.finished_at}>{formatTimestamp(Date.parse(side.finished_at))}</time>
+        ) : <span>{side.done ? '—' : '...'}</span>}
+      </div>
     </div>
   );
 }
 
 export function TaskScanActivity({
-  scan, sampledAt, status = scan?.comparison_step ? 'diffing' : 'scanning', transfer,
+  scan, mode, status = scan?.comparison_step ? 'diffing' : 'scanning', transfer,
 }: {
   scan?: TaskScanProgress;
-  sampledAt: number;
+  mode?: SyncTaskItem['mode'];
   status?: string;
   transfer?: { done: number; total: number };
 }) {
@@ -61,6 +49,9 @@ export function TaskScanActivity({
   const total = current === 1 ? scan?.verification_total : current === 2 ? transfer?.total : undefined;
   const done = current === 1 ? scan?.verified_files : current === 2 ? transfer?.done : undefined;
   const percent = total && done !== undefined ? Math.min(100, Math.floor(done / total * 100)) : undefined;
+
+  const download = mode === 'mirror_download' || mode === 'download_only';
+  const upload = mode === 'mirror_upload' || mode === 'upload_only';
 
   return (
     <div className="cs-task-milestones">
@@ -82,8 +73,8 @@ export function TaskScanActivity({
       </ol>
       {scan && (
         <div className="cs-task-scan-sides">
-          <ScanSide label="本地目录" side={scan.local} sampledAt={sampledAt} />
-          <ScanSide label="115 云端目录" side={scan.remote} sampledAt={sampledAt} />
+          <ScanSide label={upload || download ? "源目录" : "本地目录"} side={download ? scan.remote : scan.local} />
+          <ScanSide label={upload || download ? "目标目录" : "115 云端目录"} side={download ? scan.local : scan.remote} />
         </div>
       )}
     </div>

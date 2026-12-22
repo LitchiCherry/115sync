@@ -311,7 +311,7 @@ export default function TaskListTab({
     if (!isScanActive(task.status) && task.status !== 'running') return <TaskSyncError task={task} />;
     return <TaskScanActivity
       scan={scanProgress.data?.scan_progress?.[task.id]}
-      sampledAt={scanProgress.dataUpdatedAt}
+      mode={task.mode}
       status={task.status}
       transfer={progressByTask.get(task.id)}
     />;

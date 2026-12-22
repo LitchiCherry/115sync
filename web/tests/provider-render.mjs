@@ -19,7 +19,7 @@ await writeFile('picker.html',`<!doctype html><meta name="viewport" content="wid
     function Comparison() {
       const query=useTaskScanProgress([{id:'mirror',status:'diffing'}]);
       const scan=query.data?.scan_progress?.mirror;
-      return scan ? React.createElement(TaskScanActivity,{scan,sampledAt:query.dataUpdatedAt}) : null;
+      return scan ? React.createElement(TaskScanActivity,{scan,mode:"mirror_upload"}) : null;
     }
     window.renderComparison=()=>root.render(React.createElement(QueryClientProvider,{client},React.createElement(Comparison)));
     window.renderOverview=()=>{
@@ -45,7 +45,7 @@ try {
       scan_progress:{mirror:{
         started_at:'2026-12-19T08:30:00Z', comparison_step:'核验本地文件',
         checking_path:checked === 12 ? '影视/样片.mkv' : '影视/下一部.mkv', verified_files:checked, verification_total:40,
-        local:{directory:'影视',file:'影视/样片.mkv',dirs:3,files:20,listing:false},
+        local:{directory:'影视',file:'影视/样片.mkv',dirs:3,files:20,listing:false,done:true,finished_at:'2026-12-19T08:31:00Z'},
         remote:{directory:'影视',file:'影视/样片.mkv',dirs:2,files:18,listing:true,
           wait:{reason:'等待 115 接口响应',since:new Date(Date.now()-12000).toISOString(),deadline:new Date(Date.now()+48000).toISOString()}},
       }},
@@ -62,7 +62,11 @@ try {
     assert.equal(await page.locator('.os-provider').count(), 1);
     await page.evaluate(()=>window.renderComparison());
     await page.getByText(/12 \/ 40 个文件/).waitFor();
-    await page.getByText(/等待 115 接口响应.*已等.*剩余约/).waitFor();
+    await page.getByText('扫描完成', {exact:true}).waitFor();
+    await page.locator('time[datetime="2026-12-19T08:31:00Z"]').waitFor();
+    await page.getByText('扫描中', {exact:true}).waitFor();
+    await page.getByText('...', {exact:true}).waitFor();
+    assert.equal(await page.getByText(/等待 115 接口响应/).count(), 0);
     assert.equal(await page.getByText('影视/样片.mkv', {exact:true}).count(), 0);
     checked = 13;
     await page.getByText(/13 \/ 40 个文件/).waitFor();
@@ -128,6 +132,11 @@ try {
       assert.deepEqual(await sidebar.locator('.cs-sidebar-list, .cs-sidebar-top-actions, .cs-console-nav, .cs-sidebar-footer').evaluateAll(
         (items) => items.map((item) => item.classList[0]),
       ), ['cs-sidebar-list', 'cs-sidebar-top-actions', 'cs-console-nav', 'cs-sidebar-footer']);
+      const footer = sidebar.locator('.cs-sidebar-footer-util');
+      const [sideBox, footerBox] = await Promise.all([sidebar.boundingBox(), footer.boundingBox()]);
+      assert.ok(Math.abs(sideBox.y + sideBox.height - footerBox.y - footerBox.height) <= 2);
+      const menuBox = await footer.getByRole('button', {name:'全局操作', exact:true}).boundingBox();
+      assert.ok(menuBox.x - footerBox.x < 20);
       assert.equal(await page.getByRole('button', {name:'切换主题', exact:true}).count(), 0);
       for (const theme of ['dark', 'light']) {
         await page.emulateMedia({colorScheme:theme});

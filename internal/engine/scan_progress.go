@@ -10,6 +10,7 @@ import (
 
 type ScanSideProgress struct {
 	Done      bool                  `json:"done,omitempty"`
+	FinishedAt *time.Time           `json:"finished_at,omitempty"`
 	UpdatedAt *time.Time            `json:"updated_at,omitempty"`
 	Directory string                `json:"directory"`
 	File      string                `json:"file"`
@@ -166,6 +167,10 @@ func reportScanDone(ctx context.Context, local bool) {
 	side := &progress.Remote
 	if local {
 		side = &progress.Local
+	}
+	if !side.Done {
+		now := time.Now()
+		side.FinishedAt = &now
 	}
 	side.Done = true
 	side.Listing = false

@@ -1242,6 +1242,7 @@ export interface TaskTransferProgress {
 export interface ScanSideProgress {
   done?: boolean;
   updated_at?: string;
+  finished_at?: string;
   directory: string;
   file: string;
   dirs: number;

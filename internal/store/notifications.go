@@ -156,7 +156,13 @@ func (s *Store) ListCenterNotifications(ctx context.Context, resolved bool) ([]N
 	if resolved {
 		return s.listNotificationEvents(ctx, query+` AND status='resolved' ORDER BY updated_at DESC, id DESC LIMIT ?`, 200)
 	}
-	return s.listNotificationEvents(ctx, query+` AND status='open' ORDER BY created_at DESC, id DESC LIMIT ?`, -1)
+	// Conflict notifications are reconciled periodically. Check live conflict
+	// state so clearing the last conflict removes its badge immediately.
+	return s.listNotificationEvents(ctx, query+` AND status='open'
+		AND (event_type <> 'conflicts' OR EXISTS (
+			SELECT 1 FROM conflicts c WHERE c.task_id = notification_events.task_id
+			AND c.status IN ('open', 'resolving')
+		)) ORDER BY created_at DESC, id DESC LIMIT ?`, -1)
 }
 
 func (s *Store) listNotificationEvents(ctx context.Context, query string, limit int) ([]NotificationEvent, error) {

@@ -2278,7 +2278,11 @@ func (s *Scheduler) executeTaskRun(
 		committedFromPersisted bool
 	)
 	runLocalScan := func() {
-		defer reportScanDone(runCtx, true)
+		defer func() {
+			if localErr == nil {
+				reportScanDone(runCtx, true)
+			}
+		}()
 		if mirror {
 			run.LocalScanType, run.LocalScanReason = LocalScanFull, "镜像同步需要核对完整目录"
 			localSnap, localReport, localErr = scanLocalRootWithExclusions(scanCtx, localRoot, ignore, nil, provider.HashNone, sizeFilter, spec.NormalizeNFC, true)

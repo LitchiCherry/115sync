@@ -78,6 +78,18 @@ func TestPendingCenterImportantNotifications(t *testing.T) {
 	for _, kind := range []string{"credential_expired", "credential_expiring", "remote_error", "circuit_open", "capacity", "task_error", "backup_failed"} {
 		save(newAlert(kind, kind, kind, ""))
 	}
+	for _, ids := range [][2]string{{"remote1", "task1"}, {"remote2", "task2"}} {
+		if err := db.CreateRemote(ctx, instance.srv.cipher, store.Remote{ID: ids[0], Name: ids[0], Driver: "pan115"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.CreateTask(ctx, store.SyncTask{ID: ids[1], RemoteID: ids[0],
+			LocalPath: filepath.Join(instance.share, ids[1]), RemotePath: "/", Mode: "upload_only"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.InsertConflict(ctx, store.ConflictRecord{ID: ids[1], TaskID: ids[1], RelPath: "example.txt"}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	first := newAlert("conflicts", "task1", "冲突", "")
 	first.RemoteID, first.TaskID = "remote1", "task1"
 	save(first)
@@ -92,6 +104,12 @@ func TestPendingCenterImportantNotifications(t *testing.T) {
 	check("system/pending?remote_id=remote1", 1, first.ID)
 	check("system/pending?task_id=task2", 1, second.ID)
 	check("notifications?view=center-history", 0, "")
+	if _, err := db.AcknowledgeAllConflicts(ctx, "remote1", ""); err != nil {
+		t.Fatal(err)
+	}
+	check("system/pending", 8, "")
+	check("system/pending?remote_id=remote1", 0, "")
+	check("system/pending?task_id=task2", 1, second.ID)
 	first.Status = "resolved"
 	save(first)
 	routine := newAlert("watch_degraded", "other", "", "")
