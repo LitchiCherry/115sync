@@ -29,12 +29,9 @@ function ScanSide({ label, side, startedAt, sampledAt, active }: {
   const stale = active && started && !side.done && staleSeconds >= 30;
   const state = side.done ? '✓ 扫描完成' : !started ? '未开始扫描' : !active ? '扫描未完成' : stale ? '扫描暂未推进' : '扫描中';
   return (
-    <div className="cs-task-scan-group">
-      <section className="cs-task-scan-side" aria-label={label}>
+    <section className="cs-task-scan-side" aria-label={label}>
         <Text strong size="small">{label}</Text>
-        <Text size="small" type="secondary">{received ? side.dirs.toLocaleString() : '—'} 个目录</Text>
-        <Text size="small" type="secondary">{received ? side.files.toLocaleString() : '—'} 个文件</Text>
-      </section>
+        <div className="cs-task-scan-counts"><span>{received ? side.dirs.toLocaleString() : '—'} 个目录</span><span>{received ? side.files.toLocaleString() : '—'} 个文件</span></div>
       <div className="cs-task-scan-status">
         <span className={side.done ? 'is-done' : stale ? 'is-stalled' : active && started ? 'is-scanning' : ''}>
           {state}
@@ -43,7 +40,7 @@ function ScanSide({ label, side, startedAt, sampledAt, active }: {
           <time dateTime={side.finished_at}>{formatTimestamp(Date.parse(side.finished_at))}</time>
         ) : <span>{side.done || !active ? '—' : stale ? `${staleSeconds} 秒无新增数据` : '...'}</span>}
       </div>
-    </div>
+    </section>
   );
 }
 

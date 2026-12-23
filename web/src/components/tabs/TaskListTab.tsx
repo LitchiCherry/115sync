@@ -574,7 +574,7 @@ export default function TaskListTab({
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
               <Text
                 strong
-                className="cs-mono"
+                className="cs-task-sync-time"
                 ellipsis={{ showTooltip: true }}
                 style={{ minWidth: 0, flex: '0 1 auto', maxWidth: '100%' }}
               >
@@ -726,7 +726,7 @@ export default function TaskListTab({
                 ellipsis={{ showTooltip: true }}
                 style={{ display: 'block', minWidth: 0 }}
               >
-                {record.last_sync_at ? formatTimestamp(record.last_sync_at) : '尚未同步'}
+                {record.last_sync_at ? `上次同步：${formatTimestamp(record.last_sync_at)}` : '尚未同步'}
               </Text>
               {!record.last_scan && renderLocalScan(record)}
             </Space>}
@@ -1031,7 +1031,7 @@ export default function TaskListTab({
                               </Tooltip>
                             )}
                             <Text size="small" type="tertiary" className="cs-mono">
-                              {record.last_sync_at ? formatTimestamp(record.last_sync_at) : '尚未同步'}
+                              {record.last_sync_at ? `上次同步：${formatTimestamp(record.last_sync_at)}` : '尚未同步'}
                             </Text>
                             {!record.last_scan && renderLocalScan(record)}
                           </Space>
