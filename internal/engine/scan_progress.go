@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -41,7 +43,14 @@ type listingCounts struct {
 	dirs, files int
 }
 
+type ScanProgressStore interface {
+	SaveTaskScanProgress(context.Context, string, json.RawMessage) error
+}
+
 type scanProgress struct {
+	persistMu sync.Mutex
+	persist func()
+
 	mu sync.Mutex
 	TaskScanProgress
 	remotePending map[string]listingCounts
@@ -50,8 +59,29 @@ type scanProgress struct {
 
 func (s *Scheduler) beginScanProgress(ctx context.Context, taskID string) (context.Context, func()) {
 	progress := &scanProgress{TaskScanProgress: TaskScanProgress{StartedAt: time.Now()}, remotePending: make(map[string]listingCounts)}
+	if store, ok := s.store.(ScanProgressStore); ok {
+		progress.persist = func() {
+			progress.persistMu.Lock()
+			defer progress.persistMu.Unlock()
+			progress.mu.Lock()
+			raw, err := json.Marshal(progress.TaskScanProgress)
+			progress.mu.Unlock()
+			if err == nil {
+				persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+				defer cancel()
+				err = store.SaveTaskScanProgress(persistCtx, taskID, raw)
+			}
+			if err != nil {
+				slog.Warn("could not save scan progress", "task_id", taskID, "error", err)
+			}
+		}
+		progress.persist()
+	}
 	s.scanProgress.Store(taskID, progress)
 	return context.WithValue(ctx, scanProgressKey{}, progress), func() {
+		if progress.persist != nil {
+			progress.persist()
+		}
 		s.scanProgress.CompareAndDelete(taskID, progress)
 	}
 }
@@ -77,6 +107,21 @@ func (s *Scheduler) scanProgressSnapshot() map[string]TaskScanProgress {
 		return true
 	})
 	return items
+}
+
+func reportScanStarted(ctx context.Context, local bool) {
+	if progress, ok := ctx.Value(scanProgressKey{}).(*scanProgress); ok {
+		progress.mu.Lock()
+		defer progress.mu.Unlock()
+		side := &progress.Remote
+		if local {
+			side = &progress.Local
+		}
+		if side.UpdatedAt == nil {
+			now := time.Now()
+			side.UpdatedAt = &now
+		}
+	}
 }
 
 func reportLocalScanEntry(ctx context.Context, rel string, directory bool) {
@@ -135,6 +180,7 @@ func reportRemoteListing(ctx context.Context, dir string, entries []provider.Rem
 }
 
 func remoteListingContext(ctx context.Context, dir string) context.Context {
+	reportScanStarted(ctx, false)
 	progress, ok := ctx.Value(scanProgressKey{}).(*scanProgress)
 	if !ok {
 		return ctx
@@ -203,7 +249,12 @@ func reportScanDone(ctx context.Context, local bool) {
 		return
 	}
 	progress.mu.Lock()
-	defer progress.mu.Unlock()
+	defer func() {
+		progress.mu.Unlock()
+		if progress.persist != nil {
+			progress.persist()
+		}
+	}()
 	side := &progress.Remote
 	if local {
 		side = &progress.Local

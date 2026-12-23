@@ -226,6 +226,9 @@ func (s *Store) UpdateTask(ctx context.Context, t SyncTask) error {
 	// Narrowing a filter must rediscover files the cached trees and cursor never
 	// recorded, otherwise a baseline entry with no remote/local copy reads as a deletion.
 	if scopeChanged || mirrorModeChanged {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM task_scan_progress WHERE task_id = ?", t.ID); err != nil {
+			return fmt.Errorf("clear saved scan progress: %w", err)
+		}
 		if err := resetTaskScanStateTx(ctx, tx, t.ID); err != nil {
 			return err
 		}

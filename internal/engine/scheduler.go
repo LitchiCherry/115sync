@@ -2278,6 +2278,7 @@ func (s *Scheduler) executeTaskRun(
 		committedFromPersisted bool
 	)
 	runLocalScan := func() {
+		reportScanStarted(runCtx, true)
 		defer func() {
 			if localErr == nil {
 				reportScanDone(runCtx, true)

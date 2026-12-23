@@ -599,6 +599,14 @@ END;
 		name:    "task_delete_guard_disabled",
 		sql:     `ALTER TABLE sync_tasks ADD COLUMN delete_guard_disabled INTEGER NOT NULL DEFAULT 0;`,
 	},
+	{
+		version: 34,
+		name: "task_scan_progress",
+		sql: `CREATE TABLE task_scan_progress (
+			task_id TEXT PRIMARY KEY REFERENCES sync_tasks(id) ON DELETE CASCADE,
+			progress_json TEXT NOT NULL
+		);`,
+	},
 }
 
 func migrateTaskLocalPathsUniqueTx(ctx context.Context, tx *sql.Tx) error {

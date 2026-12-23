@@ -308,14 +308,14 @@ export default function TaskListTab({
   const scanProgress = useTaskScanProgress(tasks);
 
   const renderTaskActivity = (task: SyncTaskItem) => {
-    if (!isScanActive(task.status) && task.status !== 'running') return <TaskSyncError task={task} />;
-    return <TaskScanActivity
-      scan={scanProgress.data?.scan_progress?.[task.id]}
+    const active = isScanActive(task.status) || task.status === 'running';
+    return <><TaskSyncError task={task} /><TaskScanActivity
+      scan={active ? scanProgress.data?.scan_progress?.[task.id] : task.last_scan}
       mode={task.mode}
       sampledAt={scanProgress.dataUpdatedAt || Date.now()}
       status={task.status}
       transfer={progressByTask.get(task.id)}
-    />;
+    /></>;
   };
 
   const renderLocalScan = (task: SyncTaskItem) =>
@@ -728,7 +728,7 @@ export default function TaskListTab({
               >
                 {record.last_sync_at ? formatTimestamp(record.last_sync_at) : '尚未同步'}
               </Text>
-              {renderLocalScan(record)}
+              {!record.last_scan && renderLocalScan(record)}
             </Space>}
           </div>
         );
@@ -1033,7 +1033,7 @@ export default function TaskListTab({
                             <Text size="small" type="tertiary" className="cs-mono">
                               {record.last_sync_at ? formatTimestamp(record.last_sync_at) : '尚未同步'}
                             </Text>
-                            {renderLocalScan(record)}
+                            {!record.last_scan && renderLocalScan(record)}
                           </Space>
 
                           {record.last_local_scan?.reason && (

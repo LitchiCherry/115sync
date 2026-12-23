@@ -814,6 +814,11 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "TASKS_LIST_FAILED", err.Error())
 		return
 	}
+	savedScans, err := s.store.LatestTaskScanProgress(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "TASKS_LIST_FAILED", err.Error())
+		return
+	}
 	type taskResponse struct {
 		store.SyncTask
 		DeletePlanID  string                    `json:"delete_plan_id,omitempty"`
@@ -821,6 +826,7 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		PlanSummary   *engine.DeletePlanSummary `json:"plan_summary,omitempty"`
 		AuditRunning  bool                      `json:"audit_running"`
 		LastLocalScan *store.LocalScanInfo      `json:"last_local_scan,omitempty"`
+		LastScan json.RawMessage `json:"last_scan,omitempty"`
 	}
 	blockedMirrors, err := s.store.BlockedMirrorUploads(r.Context(), tasks)
 	if err != nil {
@@ -830,6 +836,7 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 	response := make([]taskResponse, len(tasks))
 	for i, task := range tasks {
 		response[i].SyncTask = task
+		response[i].LastScan = savedScans[task.ID]
 		if scan, ok := scans[task.ID]; ok {
 			response[i].LastLocalScan = &scan
 		}

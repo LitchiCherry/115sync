@@ -25,7 +25,7 @@ jobs:
         run: npm test --prefix web
       - name: Compile and test 115 directory scanning and mirror deletion protection
         run: |
-          go test ./internal/store ./internal/api ./internal/provider/pan115 -run 'TestPan115|TestCookieTree|TestRecoverInterruptedRunsClearsDisabledDeleteGuard|TestPendingCenterImportantNotifications' -count=1
+          go test ./internal/store ./internal/api ./internal/provider/pan115 -run 'TestPan115|TestCookieTree|TestRecoverInterruptedRunsClearsDisabledDeleteGuard|TestPendingCenterImportantNotifications|TestTaskScanProgress' -count=1
           go test ./internal/provider -run '^$'
           go test ./internal/engine -run 'TestPan115|TestScanRemoteFullBFS|TestMirror|TestRemote.*Quarantines|TestLocalHashCheckpoint|TestDisableDeleteGuards|TestScanProgress' -count=1
       - name: Test console navigation, scan details and task progress in Chromium

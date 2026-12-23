@@ -917,3 +917,7 @@ func toStoreRun(r engine.RunRecord) store.SyncRun {
 func isNotFound(err error) bool {
 	return errors.Is(err, store.ErrNotFound)
 }
+
+func (a *StoreEngineAdapter) SaveTaskScanProgress(ctx context.Context, taskID string, progress json.RawMessage) error {
+	return a.store.SaveTaskScanProgress(ctx, taskID, progress)
+}

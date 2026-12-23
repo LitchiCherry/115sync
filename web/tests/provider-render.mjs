@@ -102,6 +102,12 @@ try {
     await page.route('**/api/v1/tasks', route => route.fulfill({json:{data:[
       {id:'batch',remote_id:'115',local_path:'/vol/demo',remote_path:'/NAS/demo',status:'running',
         mode:'bidirectional',enabled:true,last_error:'',ignore_rules:[]},
+      {id:'idle',remote_id:'115',local_path:'/vol/complete',remote_path:'/NAS/complete',status:'idle',
+        mode:'mirror_upload',enabled:true,last_error:'',ignore_rules:[],last_scan:{
+          started_at:'2026-12-19T08:30:00Z',
+          local:{dirs:3,files:20,done:true,finished_at:'2026-12-19T08:31:00Z'},
+          remote:{dirs:2,files:18,done:true,finished_at:'2026-12-19T08:32:00Z'},
+        }},
     ]}}));
     await page.routeWebSocket('**/api/v1/ws', socket => socket.send(JSON.stringify({
       type:'transfer.snapshot', payload:{
@@ -124,6 +130,8 @@ try {
       await page.getByRole('heading', {name:'任务列表', exact:true}).waitFor();
       await page.getByText('20 / 100 个文件', {exact:true}).waitFor();
       assert.equal(await page.getByText('示例/当前文件.mkv', {exact:true}).count(), 0);
+      await page.locator('time[datetime="2026-12-19T08:31:00Z"]').waitFor();
+      await page.locator('time[datetime="2026-12-19T08:32:00Z"]').waitFor();
       assert.equal(await page.getByRole('button', {name:'新建任务',exact:true}).count(), 1);
       assert.equal(await nav.getByRole('button', {name:/任务列表/}).getAttribute('aria-current'), 'page');
       if (width === 1280) {

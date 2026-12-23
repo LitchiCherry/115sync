@@ -896,6 +896,7 @@ export interface MirrorPlanPreview {
 }
 
 export interface SyncTaskItem {
+  last_scan?: TaskScanProgress;
   id: string;
   remote_id: string;
   local_path: string;
