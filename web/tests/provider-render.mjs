@@ -41,12 +41,13 @@ try {
     const errors=[];
     page.on('pageerror', error=>errors.push(error.message));
     let checked = 12;
+    let stalled = false;
     await page.route('**/api/v1/transfers/active', route => route.fulfill({json:{data:{
       scan_progress:{mirror:{
         started_at:'2026-12-19T08:30:00Z', comparison_step:'核验本地文件',
         checking_path:checked === 12 ? '影视/样片.mkv' : '影视/下一部.mkv', verified_files:checked, verification_total:40,
         local:{directory:'影视',file:'影视/样片.mkv',dirs:3,files:20,listing:false,done:true,finished_at:'2026-12-19T08:31:00Z'},
-        remote:{directory:'影视',file:'影视/样片.mkv',dirs:2,files:18,listing:true,
+        remote:{data_at:new Date(Date.now() - (stalled ? 45000 : 0)).toISOString(),received:true,directory:'影视',file:'影视/样片.mkv',dirs:2,files:18,listing:true,
           wait:{reason:'等待 115 接口响应',since:new Date(Date.now()-12000).toISOString(),deadline:new Date(Date.now()+48000).toISOString()}},
       }},
     }}}));
@@ -62,7 +63,7 @@ try {
     assert.equal(await page.locator('.os-provider').count(), 1);
     await page.evaluate(()=>window.renderComparison());
     await page.getByText(/12 \/ 40 个文件/).waitFor();
-    await page.getByText('扫描完成', {exact:true}).waitFor();
+    await page.getByText('✓ 扫描完成', {exact:true}).waitFor();
     await page.locator('time[datetime="2026-12-19T08:31:00Z"]').waitFor();
     await page.getByText('扫描中', {exact:true}).waitFor();
     await page.getByText('...', {exact:true}).waitFor();
@@ -71,6 +72,11 @@ try {
     checked = 13;
     await page.getByText(/13 \/ 40 个文件/).waitFor();
     await page.getByText('比对核验 · 32%', {exact:true}).waitFor();
+    stalled = true;
+    await page.getByText('扫描暂未推进', {exact:true}).waitFor();
+    assert.equal(await page.getByText(/等待 115 接口响应/).count(), 0);
+    stalled = false;
+    await page.getByText('扫描中', {exact:true}).waitFor();
     await page.screenshot({path:'/tmp/provider-comparison-'+width+'.png',fullPage:true});
     await page.route('**/api/v1/system/health', route => route.fulfill({json:{data:{tasks:[
       {task_id:'mirror',status:'diffing',enabled:true,consecutive_failures:0,pending_count:0},

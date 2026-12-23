@@ -9,39 +9,47 @@ import (
 )
 
 type ScanSideProgress struct {
-	Done      bool                  `json:"done,omitempty"`
-	FinishedAt *time.Time           `json:"finished_at,omitempty"`
-	UpdatedAt *time.Time            `json:"updated_at,omitempty"`
-	Directory string                `json:"directory"`
-	File      string                `json:"file"`
-	Dirs      int                   `json:"dirs"`
-	Files     int                   `json:"files"`
-	Page      int64                 `json:"page,omitempty"`
-	Phase     string                `json:"phase,omitempty"`
-	LastName  string                `json:"last_name,omitempty"`
-	Wait      *provider.ListingWait `json:"wait,omitempty"`
-	Listing   bool                  `json:"listing"`
+	Received   bool                  `json:"received,omitempty"`
+	DataAt     *time.Time            `json:"data_at,omitempty"`
+	Done       bool                  `json:"done,omitempty"`
+	FinishedAt *time.Time            `json:"finished_at,omitempty"`
+	UpdatedAt  *time.Time            `json:"updated_at,omitempty"`
+	Directory  string                `json:"directory"`
+	File       string                `json:"file"`
+	Dirs       int                   `json:"dirs"`
+	Files      int                   `json:"files"`
+	Page       int64                 `json:"page,omitempty"`
+	Phase      string                `json:"phase,omitempty"`
+	LastName   string                `json:"last_name,omitempty"`
+	Wait       *provider.ListingWait `json:"wait,omitempty"`
+	Listing    bool                  `json:"listing"`
 }
 
 type TaskScanProgress struct {
-	StartedAt time.Time        `json:"started_at"`
-	Step      string           `json:"comparison_step,omitempty"`
-	Checking  string           `json:"checking_path,omitempty"`
-	Verified  int              `json:"verified_files"`
-	VerifyTotal int            `json:"verification_total,omitempty"`
-	Local     ScanSideProgress `json:"local"`
-	Remote    ScanSideProgress `json:"remote"`
+	StartedAt   time.Time        `json:"started_at"`
+	Step        string           `json:"comparison_step,omitempty"`
+	Checking    string           `json:"checking_path,omitempty"`
+	Verified    int              `json:"verified_files"`
+	VerifyTotal int              `json:"verification_total,omitempty"`
+	Local       ScanSideProgress `json:"local"`
+	Remote      ScanSideProgress `json:"remote"`
 }
 
 type scanProgressKey struct{}
 
+type listingCounts struct {
+	dirs, files int
+}
+
 type scanProgress struct {
 	mu sync.Mutex
 	TaskScanProgress
+	remotePending map[string]listingCounts
+	remoteObserved listingCounts
 }
 
 func (s *Scheduler) beginScanProgress(ctx context.Context, taskID string) (context.Context, func()) {
-	progress := &scanProgress{TaskScanProgress: TaskScanProgress{StartedAt: time.Now()}}
+	progress := &scanProgress{TaskScanProgress: TaskScanProgress{StartedAt: time.Now()}, remotePending: make(map[string]listingCounts)}
 	s.scanProgress.Store(taskID, progress)
 	return context.WithValue(ctx, scanProgressKey{}, progress), func() {
 		s.scanProgress.CompareAndDelete(taskID, progress)
@@ -53,7 +61,18 @@ func (s *Scheduler) scanProgressSnapshot() map[string]TaskScanProgress {
 	s.scanProgress.Range(func(key, value any) bool {
 		progress := value.(*scanProgress)
 		progress.mu.Lock()
-		items[key.(string)] = progress.TaskScanProgress
+		snapshot := progress.TaskScanProgress
+		for _, counts := range progress.remotePending {
+			snapshot.Remote.Dirs += counts.dirs
+			snapshot.Remote.Files += counts.files
+		}
+		if !snapshot.Remote.Done {
+			progress.remoteObserved.dirs = max(progress.remoteObserved.dirs, snapshot.Remote.Dirs)
+			progress.remoteObserved.files = max(progress.remoteObserved.files, snapshot.Remote.Files)
+			snapshot.Remote.Dirs = progress.remoteObserved.dirs
+			snapshot.Remote.Files = progress.remoteObserved.files
+		}
+		items[key.(string)] = snapshot
 		progress.mu.Unlock()
 		return true
 	})
@@ -69,6 +88,8 @@ func reportLocalScanEntry(ctx context.Context, rel string, directory bool) {
 	defer progress.mu.Unlock()
 	now := time.Now()
 	progress.Local.UpdatedAt = &now
+	progress.Local.DataAt = &now
+	progress.Local.Received = true
 	if directory {
 		progress.Local.Dirs++
 		progress.Local.Directory = rel
@@ -90,6 +111,7 @@ func reportRemoteListing(ctx context.Context, dir string, entries []provider.Rem
 	now := time.Now()
 	progress.Remote.UpdatedAt = &now
 	progress.Remote.Done = false
+	progress.Remote.FinishedAt = nil
 	progress.Remote.Directory = dir
 	progress.Remote.Listing = listing
 	progress.Remote.Wait = nil
@@ -97,9 +119,12 @@ func reportRemoteListing(ctx context.Context, dir string, entries []provider.Rem
 	progress.Remote.Phase = ""
 	progress.Remote.LastName = ""
 	progress.Remote.File = ""
+	delete(progress.remotePending, dir)
 	if listing {
 		return
 	}
+	progress.Remote.Received = true
+	progress.Remote.DataAt = &now
 	progress.Remote.Dirs++
 	for _, entry := range entries {
 		if !entry.IsDir {
@@ -125,6 +150,21 @@ func remoteListingContext(ctx context.Context, dir string) context.Context {
 		progress.Remote.Wait = update.Wait
 		if update.Wait != nil {
 			return
+		}
+		if update.Dirs != nil || update.Files != nil {
+			if progress.remotePending == nil {
+				progress.remotePending = make(map[string]listingCounts)
+			}
+			counts := progress.remotePending[dir]
+			if update.Dirs != nil {
+				counts.dirs = *update.Dirs
+			}
+			if update.Files != nil {
+				counts.files = *update.Files
+			}
+			progress.remotePending[dir] = counts
+			progress.Remote.Received = true
+			progress.Remote.DataAt = &now
 		}
 		progress.Remote.Page = update.Page
 		progress.Remote.Phase = update.Phase
@@ -172,6 +212,7 @@ func reportScanDone(ctx context.Context, local bool) {
 		now := time.Now()
 		side.FinishedAt = &now
 	}
+	side.Received = true
 	side.Done = true
 	side.Listing = false
 	side.Wait = nil

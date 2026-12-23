@@ -816,6 +816,8 @@ func (c *Client) readPages(ctx context.Context, parentFID string, recursive bool
 		offset      int64
 		lockedTotal int64 = -1
 		all         []Entry
+		directories int
+		files       int
 		seenIDs     = make(map[string]struct{})
 	)
 	for pageNumber := int64(1); ; pageNumber++ {
@@ -856,12 +858,22 @@ func (c *Client) readPages(ctx context.Context, parentFID string, recursive bool
 			}
 			seenIDs[entry.FID] = struct{}{}
 			all = append(all, entry)
+			if entry.IsDir {
+				directories++
+			} else {
+				files++
+			}
 		}
 		phase := "目录条目"
 		if recursive {
 			phase = "子树文件"
 		}
-		provider.ReportListingProgress(ctx, provider.ListingProgress{Phase: phase, Page: pageNumber, LastName: all[len(all)-1].Name})
+		pageFiles, pageDirs := files, directories
+		update := provider.ListingProgress{Phase: phase, Page: pageNumber, LastName: all[len(all)-1].Name, Files: &pageFiles}
+		if !recursive {
+			update.Dirs = &pageDirs
+		}
+		provider.ReportListingProgress(ctx, update)
 		if lockedTotal > 0 {
 			if int64(len(seenIDs)) > lockedTotal {
 				return nil, fmt.Errorf("%w: cid %s received %d entries exceeding count %d", ErrInconsistentListing, parentFID, len(seenIDs), lockedTotal)

@@ -312,6 +312,7 @@ export default function TaskListTab({
     return <TaskScanActivity
       scan={scanProgress.data?.scan_progress?.[task.id]}
       mode={task.mode}
+      sampledAt={scanProgress.dataUpdatedAt || Date.now()}
       status={task.status}
       transfer={progressByTask.get(task.id)}
     />;
@@ -717,7 +718,7 @@ export default function TaskListTab({
               )}
             </Space>
             {renderTaskActivity(record)}
-            <Space spacing={5} style={{ minWidth: 0, maxWidth: '100%' }}>
+            {!isScanActive(record.status) && record.status !== 'running' && <Space spacing={5} className="cs-task-last-sync" style={{ minWidth: 0, maxWidth: '100%' }}>
               <Text
                 size="small"
                 type="tertiary"
@@ -728,7 +729,7 @@ export default function TaskListTab({
                 {record.last_sync_at ? formatTimestamp(record.last_sync_at) : '尚未同步'}
               </Text>
               {renderLocalScan(record)}
-            </Space>
+            </Space>}
           </div>
         );
       },

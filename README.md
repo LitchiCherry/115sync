@@ -30,9 +30,9 @@
 
 ## 安装与升级
 
-当前发布版为 **v0.32.3-28**，提供面向 Intel／AMD NAS 的 **x86 FPK**，最低系统版本为 **fnOS 1.2.0401**。使用 fnOS 管理员账号，在 **应用中心 → 手动安装** 中选择 FPK。安装后从管理员桌面打开 115sync。
+当前发布版为 **v0.32.3-29**，提供面向 Intel／AMD NAS 的 **x86 FPK**，最低系统版本为 **fnOS 1.2.0401**。使用 fnOS 管理员账号，在 **应用中心 → 手动安装** 中选择 FPK。安装后从管理员桌面打开 115sync。
 
-[下载 115sync-0.32.3-28-x86.fpk](https://github.com/LitchiCherry/115sync/releases/download/v0.32.3-28/115sync-0.32.3-28-x86.fpk) · [所有版本](https://github.com/LitchiCherry/115sync/releases) · [更新日志](CHANGELOG.md)
+[下载 115sync-0.32.3-29-x86.fpk](https://github.com/LitchiCherry/115sync/releases/download/v0.32.3-29/115sync-0.32.3-29-x86.fpk) · [所有版本](https://github.com/LitchiCherry/115sync/releases) · [更新日志](CHANGELOG.md)
 
 已有安装可原地升级，任务配置和数据库会保留。从早期 OpenSync 迁移时，原有非 115 连接配置可能仍在数据库中，只有 115 任务会被调度。
 

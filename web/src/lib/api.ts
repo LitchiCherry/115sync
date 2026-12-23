@@ -1243,6 +1243,8 @@ export interface ScanSideProgress {
   done?: boolean;
   updated_at?: string;
   finished_at?: string;
+  received?: boolean;
+  data_at?: string;
   directory: string;
   file: string;
   dirs: number;

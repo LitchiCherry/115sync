@@ -393,3 +393,21 @@ body[theme-mode='dark'] .cs-console {
 @media (prefers-reduced-motion: reduce) {
   .cs-task-scan-status .is-scanning { animation: none; }
 }
+
+.cs-task-scan-status .is-stalled {
+  color: var(--semi-color-warning);
+}
+
+.cs-task-last-sync {
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.cs-local-scan-tag {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  font-style: normal;
+  transform: none;
+}

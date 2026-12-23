@@ -10,6 +10,8 @@ type ListingProgress struct {
 	Phase    string
 	Page     int64
 	LastName string
+	Dirs *int
+	Files *int
 	Wait     *ListingWait
 }
 

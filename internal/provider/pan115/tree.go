@@ -277,7 +277,8 @@ func (c *Client) cookieTree(ctx context.Context, root Entry, firstPage *filesLis
 		if len(d.List) > 0 {
 			lastName = d.List[len(d.List)-1].Name
 		}
-		provider.ReportListingProgress(ctx, provider.ListingProgress{Phase: "子树目录", Page: int64(page), LastName: lastName})
+		directoryCount := len(defined) - 1
+		provider.ReportListingProgress(ctx, provider.ListingProgress{Phase: "子树目录", Page: int64(page), LastName: lastName, Dirs: &directoryCount})
 		if !bool(*d.Next) {
 			break
 		}

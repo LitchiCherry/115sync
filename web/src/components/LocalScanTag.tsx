@@ -26,8 +26,8 @@ export default function LocalScanTag({ type, reason, scannedAt, withPrefix }: Lo
   );
   return (
     <Tooltip content={tip}>
-      <Tag size="small" color={meta.color} type="light" style={{ whiteSpace: 'nowrap', cursor: 'help' }}>
-        {label}
+      <Tag size="small" color={meta.color} type="light" className="cs-local-scan-tag" style={{ whiteSpace: 'nowrap', cursor: 'help' }}>
+        {scannedAt ? '✓ ' : ''}{label}
       </Tag>
     </Tooltip>
   );
