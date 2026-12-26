@@ -349,9 +349,9 @@ func (c *Client) readCookiePageWithTimeout(ctx context.Context, cid string, limi
 	return page, nil
 }
 
-func (c *Client) cookieDownloadRequest(ctx context.Context, fileID, pickCode string) (*http.Request, error) {
+func (c *Client) cookieDownloadRequest(ctx context.Context, fileID, pickCode string, size int64) (*http.Request, error) {
 	key := m115.GenerateKey()
-	data, err := json.Marshal(map[string]string{"pickcode": pickCode})
+	data, err := json.Marshal(map[string]string{"pickcode": pickCode, "user_id": c.accountID()})
 	if err != nil {
 		return nil, err
 	}
@@ -359,6 +359,11 @@ func (c *Client) cookieDownloadRequest(ctx context.Context, fileID, pickCode str
 	form := url.Values{"data": {m115.Encode(data, key)}}
 	var encoded string
 	headers, err := c.cookieJSON(ctx, http.MethodPost, DefaultAPIBaseURL+"/app/chrome/downurl", query, form, true, &encoded)
+	var apiErr *apiError
+	if errors.As(err, &apiErr) && apiErr.HTTPStatus == http.StatusFound {
+		// Never replay credentials to Location. Request a fresh, UA-bound Web grant.
+		return c.webDownloadRequest(ctx, fileID, pickCode, size)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -374,6 +379,70 @@ func (c *Client) cookieDownloadRequest(ctx context.Context, fileID, pickCode str
 		return nil, errors.New("pan115 Cookie API 返回了无效的下载链接数据")
 	}
 	return c.newCookieDownloadRequest(ctx, link, headers)
+}
+
+// Web GET with local=1 is limited to small files. Larger files require
+// an encrypted POST and the temporary grant returned with the link.
+func (c *Client) webDownloadRequest(ctx context.Context, fileID, pickCode string, size int64) (*http.Request, error) {
+	const endpoint = cookieWebAPI + "/files/download"
+	var raw json.RawMessage
+	var headers http.Header
+	var err error
+	if size > 0 && size < 200_000_000 {
+		query := url.Values{"pickcode": {pickCode}, "local": {"1"}}
+		headers, err = c.cookieJSON(ctx, http.MethodGet, endpoint, query, nil, false, &raw)
+	} else {
+		key := m115.GenerateKey()
+		payload, marshalErr := json.Marshal(map[string]any{"pickcode": pickCode, "local": 1})
+		if marshalErr != nil {
+			return nil, marshalErr
+		}
+		form := url.Values{"data": {m115.Encode(payload, key)}}
+		var encoded string
+		headers, err = c.cookieJSON(ctx, http.MethodPost, endpoint, nil, form, true, &encoded)
+		if err == nil {
+			raw, err = decodeCookieDownload(encoded, key)
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("115 下载接口返回 302，Web 获取链接失败：%w", err)
+	}
+	link, err := webDownloadLink(raw, fileID, pickCode)
+	if err != nil {
+		return nil, err
+	}
+	return c.newCookieDownloadRequest(ctx, link, headers)
+}
+
+func webDownloadLink(raw []byte, fileID, pickCode string) (string, error) {
+	// GET can return fields at the top level. POST can wrap a single
+	// result in a map keyed by pickcode. Never select an arbitrary item.
+	for depth := 0; depth < 3; depth++ {
+		var item struct {
+			ID   flexString      `json:"file_id"`
+			URL  string          `json:"file_url"`
+			Data json.RawMessage `json:"data"`
+		}
+		if json.Unmarshal(raw, &item) != nil {
+			break
+		}
+		if item.URL != "" {
+			if fileID == "" || string(item.ID) != fileID {
+				return "", fmt.Errorf("%w: 115 Web 下载文件 ID 与扫描结果不一致", provider.ErrRemoteChanged)
+			}
+			return item.URL, nil
+		}
+		if len(item.Data) != 0 {
+			raw = item.Data
+			continue
+		}
+		var items map[string]json.RawMessage
+		if json.Unmarshal(raw, &items) != nil || len(items[pickCode]) == 0 {
+			break
+		}
+		raw = items[pickCode]
+	}
+	return "", errors.New("115 Web 未返回有效的文件下载地址")
 }
 
 func (c *Client) newCookieDownloadRequest(ctx context.Context, link string, headers http.Header) (*http.Request, error) {

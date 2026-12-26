@@ -358,7 +358,7 @@ func (c *Client) Open(ctx context.Context, remotePath string, offset int64) (io.
 	for attempt := 0; attempt < 2; attempt++ {
 		var req *http.Request
 		if c.cookie != "" {
-			req, err = c.cookieDownloadRequest(ctx, entry.FID, entry.PickCode)
+			req, err = c.cookieDownloadRequest(ctx, entry.FID, entry.PickCode, entry.Size)
 		} else {
 			var dlURL string
 			dlURL, err = c.apiDownURL(ctx, entry.FID, entry.PickCode)
