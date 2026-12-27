@@ -663,6 +663,12 @@ func (e *Executor) executeWithOutcome(
 	}
 	st.remoteSnapMu.RUnlock()
 
+	// Workers have joined and successful changes are reflected in the trees.
+	// Publish before idle, including partial runs and single-file retries.
+	if locMutated || mutated {
+		refreshSnapshotCounts(ctx, localSnap, remoteSnap)
+	}
+
 	st.authMu.Lock()
 	aExp, aErr := st.authExpired, st.authErr
 	st.authMu.Unlock()

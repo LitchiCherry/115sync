@@ -268,3 +268,52 @@ func reportScanDone(ctx context.Context, local bool) {
 	side.Listing = false
 	side.Wait = nil
 }
+
+// refreshSnapshotCounts counts paths, not actions: overwrites and repeated
+// attempts do not add files. Both scanners include the task root in Dirs.
+func refreshSnapshotCounts(ctx context.Context, local map[string]LocalEntry, remote map[string]RemoteEntry) {
+	progress, ok := ctx.Value(scanProgressKey{}).(*scanProgress)
+	if !ok {
+		return
+	}
+	l, r := listingCounts{dirs: 1}, listingCounts{dirs: 1}
+	for path, entry := range local {
+		if path != "" && !entry.Skipped {
+			l.addEntry(entry.EntryType)
+		}
+	}
+	for path, entry := range remote {
+		if path != "" && !entry.Skipped {
+			r.addEntry(entry.EntryType)
+		}
+	}
+
+	progress.mu.Lock()
+	changed := false
+	update := func(side *ScanSideProgress, counts listingCounts) {
+		if side.Done && (side.Files != counts.files || side.Dirs != counts.dirs) {
+			side.Files, side.Dirs = counts.files, counts.dirs
+			changed = true
+		}
+	}
+	if local != nil {
+		update(&progress.Local, l)
+	}
+	if remote != nil {
+		clear(progress.remotePending)
+		update(&progress.Remote, r)
+	}
+	progress.mu.Unlock()
+	if changed && progress.persist != nil {
+		progress.persist()
+	}
+}
+
+func (counts *listingCounts) addEntry(kind EntryType) {
+	switch kind {
+	case EntryDir:
+		counts.dirs++
+	case EntryFile:
+		counts.files++
+	}
+}

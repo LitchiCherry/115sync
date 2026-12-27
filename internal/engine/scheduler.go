@@ -2541,6 +2541,9 @@ func (s *Scheduler) executeTaskRun(
 		return
 	}
 
+	// Incremental scans only report visited paths. Count the merged trees.
+	refreshSnapshotCounts(runCtx, localSnap, remoteSnap)
+
 	// Full scans that bypass the shared snapshot cache still need provenance
 	// for tree_local rows. Give all rows from this local scan one stable ID;
 	// entries materialized from the cache already carry their snapshot key.
