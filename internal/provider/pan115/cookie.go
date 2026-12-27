@@ -349,38 +349,6 @@ func (c *Client) readCookiePageWithTimeout(ctx context.Context, cid string, limi
 	return page, nil
 }
 
-func (c *Client) cookieDownloadRequest(ctx context.Context, fileID, pickCode string, size int64) (*http.Request, error) {
-	key := m115.GenerateKey()
-	data, err := json.Marshal(map[string]string{"pickcode": pickCode, "user_id": c.accountID()})
-	if err != nil {
-		return nil, err
-	}
-	query := url.Values{"t": {strconv.FormatInt(time.Now().Unix(), 10)}}
-	form := url.Values{"data": {m115.Encode(data, key)}}
-	var encoded string
-	headers, err := c.cookieJSON(ctx, http.MethodPost, DefaultAPIBaseURL+"/app/chrome/downurl", query, form, true, &encoded)
-	var apiErr *apiError
-	if errors.As(err, &apiErr) && apiErr.HTTPStatus == http.StatusFound {
-		// Never replay credentials to Location. Request a fresh, UA-bound Web grant.
-		return c.webDownloadRequest(ctx, fileID, pickCode, size)
-	}
-	if err != nil {
-		return nil, err
-	}
-	decoded, err := decodeCookieDownload(encoded, key)
-	if err != nil {
-		return nil, err
-	}
-	link, err := decodeDownloadURL(decoded, fileID)
-	if err != nil {
-		if errors.Is(err, provider.ErrNotFound) {
-			return nil, err
-		}
-		return nil, errors.New("pan115 Cookie API 返回了无效的下载链接数据")
-	}
-	return c.newCookieDownloadRequest(ctx, link, headers)
-}
-
 // Web GET with local=1 is limited to small files. Larger files require
 // an encrypted POST and the temporary grant returned with the link.
 func (c *Client) webDownloadRequest(ctx context.Context, fileID, pickCode string, size int64) (*http.Request, error) {
@@ -405,7 +373,7 @@ func (c *Client) webDownloadRequest(ctx context.Context, fileID, pickCode string
 		}
 	}
 	if err != nil {
-		return nil, fmt.Errorf("115 下载接口返回 302，Web 获取链接失败：%w", err)
+		return nil, fmt.Errorf("115 Web 获取下载链接失败：%w", err)
 	}
 	link, err := webDownloadLink(raw, fileID, pickCode)
 	if err != nil {
