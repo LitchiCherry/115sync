@@ -64,7 +64,7 @@ export function usePaneMotion(page: ConnectionTabKey, remote: string | null) {
     restore();
     const frame = requestAnimationFrame(restore);
     const animation = changed && !reduce.matches && pane.animate
-      ? pane.animate([{ opacity: .45, transform: 'translateX(10px)' },
+      ? pane.animate([{ opacity: .82, transform: 'translateX(10px)' },
           { opacity: 1, transform: 'none' }],
         { duration: window.innerWidth < 800 ? 340 : 235, easing: 'cubic-bezier(.32,.72,0,1)' })
       : undefined;

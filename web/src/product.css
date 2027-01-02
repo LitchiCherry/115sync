@@ -2,7 +2,7 @@
 :root, body {
   --paper:#f4f5f7; --surface:#fff; --ink:#172320; --quiet:#52616d;
   --rule:#dfe4eb; --wash:#edf1f6; --key:#245b70; --on-key:#fff;
-  --selection:#dfe9f3; --selection-ink:#254b70; --sand:#f1e6d7; --sand-ink:#694c34; --leaf:#215735; --sky:#dcecff; --blue:#214f82;
+  --selection:#dfe9f3; --selection-ink:#254b70; --sand:#f1e6d7; --sand-ink:#694c34; --leaf:#215735; --done:#28764b; --on-done:#fff; --sky:#dcecff; --blue:#214f82;
   --peach:#ffe3d3; --rust:#893e1b; --mint:#e6f5ea; --ice:#eaf3ff;
   --lift:0 2px 5px #1824380b,0 9px 22px #1824380d;
   --hero-lift:0 2px 4px #18243810,0 12px 26px -6px #18243822;
@@ -13,7 +13,7 @@
 html[data-theme=dark],body[theme-mode=dark] {
   --paper:#15181d; --surface:#20242b; --ink:#f0f3f8; --quiet:#c0cad5;
   --rule:#3a424e; --wash:#2a3039; --key:#aac5df; --on-key:#142637;
-  --selection:#30455a; --selection-ink:#deebf8; --sand:#45392f; --sand-ink:#eedac4; --leaf:#b1cdbc; --sky:#203c57; --blue:#c1dfff;
+  --selection:#30455a; --selection-ink:#deebf8; --sand:#45392f; --sand-ink:#eedac4; --leaf:#b1cdbc; --done:#8fc5a5; --on-done:#173728; --sky:#203c57; --blue:#c1dfff;
   --peach:#503127; --rust:#ffbf99; --mint:#243d32; --ice:#223549;
   --lift:0 2px 5px #0002,0 9px 22px #0003;
   --hero-lift:0 2px 4px #0003,0 12px 26px -6px #0005;
@@ -190,7 +190,7 @@ body :is(button,[tabindex],summary,a):focus-visible {outline:2px solid var(--key
 .cs-task-steps li {font-size:13px;gap:6px;align-content:stretch;grid-template-rows:minmax(1.5em,auto) 24px auto}
 .cs-task-steps li:not(:last-child)::after {top:calc(1.5em + 18px);height:2px}
 .cs-task-step-mark {width:24px;height:24px;font-size:12px;font-weight:650}
-.cs-task-steps li.is-complete .cs-task-step-mark {background:var(--key);color:var(--on-key);border-color:var(--key);animation:cs-check .28s var(--ease)}
+.cs-task-steps li.is-complete .cs-task-step-mark {background:var(--done);color:var(--on-done);border-color:var(--done);animation:cs-check .28s var(--ease)}
 .cs-task-steps li.is-current .cs-task-step-mark {background:var(--selection);color:var(--selection-ink);box-shadow:0 0 0 4px var(--mint)}
 .cs-phase-track {height:5px;background:var(--wash);border-radius:9px;overflow:hidden}
 .cs-phase-track span {display:block;height:100%;transform-origin:left;transition:transform .38s var(--ease);background:var(--key)}
@@ -446,3 +446,6 @@ body .semi-popover-wrapper {overflow:visible}
 @media (max-width:360px) {
   .cs-overview-summary {grid-template-columns:1fr;grid-template-areas:"daily" "running" "latest"}
 }
+
+/* Keep the sidebar as a single continuous surface, including in dark mode. */
+html body .cs-console .cs-sidebar .cs-sidebar-top-actions,html body .cs-console .cs-sidebar .cs-sidebar-footer.cs-sidebar-footer-v2 {background:var(--paper)}
