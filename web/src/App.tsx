@@ -413,6 +413,9 @@ export default function App() {
   const handleSwitchTab = useCallback(
     (tab: ConnectionTabKey, subView?: GlobalHistoryTabKey) => {
       if (tab === activeTab) {
+        // A second navigation may already be queued in this React batch.
+        // Re-selecting the visible page must win over that pending update.
+        setActiveTab(tab);
         if (tab === 'history' && subView) {
           setHistorySubView(subView);
         }
