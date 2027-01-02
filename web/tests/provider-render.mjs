@@ -124,7 +124,7 @@ try {
     await page.route('**/api/v1/conflicts**', route => route.fulfill({json:{data:[]}}));
     await page.route('**/api/v1/system/settings', route=>route.fulfill({json:{data:{}}}));
     await page.route('**/api/v1/system/info', route=>route.fulfill({json:{data:{
-      version:'0.32.3-37',uptime_sec:60,os:'linux',arch:'amd64',go_version:'go',db:{file_size_bytes:1024,journal_mode:'wal'},fnos:{authorized_roots:['/vol']},
+      version:'0.32.3-38',uptime_sec:60,os:'linux',arch:'amd64',go_version:'go',db:{file_size_bytes:1024,journal_mode:'wal'},fnos:{authorized_roots:['/vol']},
     }}}));
     await page.goto('http://127.0.0.1:5176/');
     const dashboard = page.locator('.cs-daily');
@@ -183,7 +183,7 @@ try {
         await compactSidebar.getByRole('button',{name:'全局设置',exact:true}).click();
         const about=page.getByRole('tab',{name:/关于/});
         await about.click();
-        await page.getByText('v0.32.3-37',{exact:true}).waitFor();
+        await page.getByText('v0.32.3-38',{exact:true}).waitFor();
         await page.getByRole('button',{name:'版本与更新',exact:true}).waitFor();
         await page.screenshot({path:'/tmp/115sync-about.jpg',quality:85});
         await page.getByRole('button',{name:'取消',exact:true}).filter({visible:true}).click();
@@ -299,7 +299,26 @@ try {
     await dashboard.waitFor();
     await assertDailyPalette('dark');
     assert.equal(await rail.locator('.cs-nav-pill').evaluate(n=>n.getAnimations().length),0);
+    assert.equal(await page.locator('.cs-tabs-wrap > .semi-tabs > .semi-tabs-content').evaluate(n=>n.getAnimations().length),0);
     await page.emulateMedia({colorScheme:'light', reducedMotion:'no-preference'});
+    // Verify both forward and backward menu selections enter from the same edge.
+    // Record WAAPI keyframes at invocation so the assertion is independent of render timing.
+    await page.evaluate(()=>{
+      window.paneTransitions=[];
+      const animate=Element.prototype.animate;
+      Element.prototype.animate=function(keyframes, options){
+        if(this.classList.contains('semi-tabs-content') && this.closest('.cs-tabs-wrap')){
+          window.paneTransitions.push({from:keyframes[0].transform,to:keyframes[keyframes.length-1].transform,duration:options.duration});
+        }
+        return animate.call(this,keyframes,options);
+      };
+    });
+    for(const [i,label] of [/任务/,/历史/,/计划/,/设置/,/计划/,/历史/,/任务/,/总览/].entries()){
+      await go(label);
+      await page.waitForFunction(count=>window.paneTransitions.length===count,i+1);
+      const transition=await page.evaluate(()=>window.paneTransitions.at(-1));
+      assert.deepEqual(transition,{from:'translateX(14px)',to:'none',duration:width<800?340:235});
+    }
     await rail.locator('button').evaluateAll(nodes=>{nodes[1].click();nodes[3].click();nodes[0].click()});
     await page.waitForTimeout(450);
     assert.match(await rail.locator('[aria-current=page]').innerText(),/总览/);

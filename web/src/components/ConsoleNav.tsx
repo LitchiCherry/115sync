@@ -89,6 +89,7 @@ export default function ConsoleNav({ active, mobile, taskCount, conflicts, selec
 
 // Animate only the scrolling region. Navigation still passes through the
 // existing dirty-form guard, and polling never replays the transition.
+// Every page enters from the right, regardless of sidebar order.
 export function usePaneMotion(page: ConnectionTabKey, remote: string | null) {
   const host = useRef<HTMLDivElement>(null);
   const previous = useRef(page);
@@ -97,15 +98,14 @@ export function usePaneMotion(page: ConnectionTabKey, remote: string | null) {
     const pane = host.current?.querySelector<HTMLElement>('.semi-tabs-content');
     if (!pane) return;
     const key = JSON.stringify([remote, page]);
-    const index = (p: ConnectionTabKey) => consolePages.findIndex(item => item.key === p);
-    const direction = Math.sign(index(page) - index(previous.current));
+    const changed = previous.current !== page;
     previous.current = page;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     const restore = () => { pane.scrollTop = offsets.current.get(key) ?? 0; };
     restore();
     const frame = requestAnimationFrame(restore);
-    const animation = direction && !reduce.matches && pane.animate
-      ? pane.animate([{ opacity: .45, transform: 'translateX(' + direction * 14 + 'px)' },
+    const animation = changed && !reduce.matches && pane.animate
+      ? pane.animate([{ opacity: .45, transform: 'translateX(14px)' },
           { opacity: 1, transform: 'none' }],
         { duration: window.innerWidth < 800 ? 340 : 235, easing: 'cubic-bezier(.32,.72,0,1)' })
       : undefined;
