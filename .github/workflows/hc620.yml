@@ -23,7 +23,7 @@ jobs:
       - run: make web
       - name: Frontend regression tests
         run: npm test --prefix web
-      - name: Test responsive navigation, rapid reversal, reduced motion and task progress in Chromium
+      - name: Test default-window fit, sidebar controls, responsive navigation and task progress in Chromium
         working-directory: web
         run: |
           ./node_modules/.bin/playwright-core install chromium

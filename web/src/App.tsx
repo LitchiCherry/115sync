@@ -1023,6 +1023,7 @@ export default function App() {
             type="tertiary"
             className="cs-sidebar-nav-btn"
             icon={<IconSetting />}
+            aria-label="全局设置"
             onClick={() => {
               if (inDrawer) setMobileDrawerOpen(false);
               setGlobalSettingsOpen(true);
