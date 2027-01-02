@@ -3,13 +3,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Button,
   Card,
-  Col,
   Input,
   InputNumber,
   Popover,
   Radio,
   RadioGroup,
-  Row,
   Space,
   Spin,
   Tag,
@@ -90,7 +88,7 @@ export default function ConnectionSettingsTab({
   onOpenCryptGuide,
   onDirtyChange,
 }: ConnectionSettingsTabProps) {
-  const { isMobile, isWide } = useViewport();
+  const { isMobile } = useViewport();
   const initialDraft = useMemo(() => buildDraftFromRemote(remote), [remote]);
   const queryClient = useQueryClient();
   const [edits, setEdits] = useState<Partial<SettingsDraft>>({});
@@ -265,21 +263,21 @@ export default function ConnectionSettingsTab({
     return mode;
   }, [remote.crypt_config]);
 
-  const cardHeaderStyle = { padding: isMobile ? '10px 12px' : isWide ? '13px 18px' : '11px 16px' };
-  const cardBodyPadding = isMobile ? '12px 12px' : isWide ? '16px 18px' : '14px 16px';
+  const cardHeaderStyle = { padding: '12px 14px 4px' };
+  const cardBodyPadding = isMobile ? '10px 14px 14px' : '8px 14px 12px';
 
   return (
     <Spin spinning={saving} tip="正在保存连接设置…">
-      <div className="cs-stack">
+      <div className="cs-stack cs-connection-settings">
         <div className="cs-settings-grid">
           {/* 1. Basic Settings */}
           <Card
+            className="cs-settings-basic"
             title="基本设置"
             headerStyle={cardHeaderStyle}
             bodyStyle={{ padding: cardBodyPadding }}
           >
-          <Row gutter={[16, 12]}>
-            <Col xs={24} sm={12}>
+          <div className="cs-settings-basic-fields">
               <div className="cs-field">
                 <label className="cs-field-label">连接名称</label>
                 <Input
@@ -289,16 +287,8 @@ export default function ConnectionSettingsTab({
                   placeholder="例如：115 家庭备份"
                 />
               </div>
-            </Col>
-
-            <Col xs={24} sm={12}>
               <div className="cs-field">
-                <div className="cs-field-header">
-                  <label className="cs-field-label">处理周期（秒）</label>
-                  <Text size="small" type="tertiary" className="cs-mono">
-                    10 ~ 86400s
-                  </Text>
-                </div>
+                <label className="cs-field-label">处理周期（秒）</label>
                 <InputNumber
                   min={10}
                   max={86400}
@@ -315,17 +305,18 @@ export default function ConnectionSettingsTab({
                   }
                   style={{ width: '100%' }}
                 />
-                <Text size="small" type="tertiary">
-                  云端变更检测频率；支持增量的网盘按周期拉取 delta，其余网盘按周期比对远端目录。任务可在高级设置中单独覆盖。
-                </Text>
               </div>
-            </Col>
-
-          </Row>
+              <Text size="small" type="tertiary" className="cs-settings-help">
+                {remote.driver === 'pan115'
+                  ? '10–86400 秒，按周期检测云端变更；可在任务高级设置中覆盖。'
+                  : '10–86400 秒，按周期增量检测或比对云端目录；可在任务高级设置中覆盖。'}
+              </Text>
+          </div>
         </Card>
 
           {/* 2. Account & Credentials */}
           <Card
+            className="cs-settings-account"
             title="账号与凭据"
             headerStyle={cardHeaderStyle}
             bodyStyle={{ padding: cardBodyPadding }}
@@ -471,94 +462,79 @@ export default function ConnectionSettingsTab({
 
           {/* 3. Traffic Control & Network */}
           <Card
+            className="cs-settings-network"
             title="流量控制与网络"
             headerStyle={cardHeaderStyle}
-            bodyStyle={{ padding: cardBodyPadding, display: 'flex', flexDirection: 'column', gap: 14 }}
+            bodyStyle={{ padding: cardBodyPadding, display: 'flex', flexDirection: 'column', gap: 10 }}
           >
-          <Row gutter={[16, 12]}>
-            <Col xs={24} sm={12}>
-              <div className="cs-field">
-                <div className="cs-field-header">
-                  <label className="cs-field-label">连接级上传限速（KB/s）</label>
-                  <Text size="small" type="tertiary" className="cs-mono">
-                    {formatSpeedLimitHint(draft.bwUpKbps)}
-                  </Text>
-                </div>
-                <InputNumber
-                  min={0}
-                  step={256}
-                  value={draft.bwUpKbps}
-                  onChange={(val) => updateField('bwUpKbps', Math.max(0, Number(val) || 0))}
-                  style={{ width: '100%' }}
-                />
-              </div>
-            </Col>
-
-            <Col xs={24} sm={12}>
-              <div className="cs-field">
-                <div className="cs-field-header">
-                  <label className="cs-field-label">连接级下载限速（KB/s）</label>
-                  <Text size="small" type="tertiary" className="cs-mono">
-                    {formatSpeedLimitHint(draft.bwDownKbps)}
-                  </Text>
-                </div>
-                <InputNumber
-                  min={0}
-                  step={256}
-                  value={draft.bwDownKbps}
-                  onChange={(val) => updateField('bwDownKbps', Math.max(0, Number(val) || 0))}
-                  style={{ width: '100%' }}
-                />
-              </div>
-            </Col>
-          </Row>
-
-          <Row gutter={[16, 12]}>
-            <Col xs={24} sm={12}>
-              <div className="cs-field">
-                <label className="cs-field-label">代理设置</label>
-                <RadioGroup
-                  className="cs-radio-wrap"
-                  value={draft.proxyMode}
-                  onChange={(e) => updateProxy({ proxyMode: e.target.value as ProxyMode })}
-                >
-                  <Radio value="global">继承全局代理</Radio>
-                  <Radio value="direct">强制直连</Radio>
-                  <Radio value="custom">自定义代理</Radio>
-                </RadioGroup>
-                {draft.proxyMode === 'custom' && (
-                  <Input
-                    className="cs-mono"
-                    style={{ marginTop: 2 }}
-                    value={draft.proxyUrl}
-                    onChange={(val) => updateProxy({ proxyUrl: val })}
-                    placeholder="例如 http://127.0.0.1:7890 或 socks5://127.0.0.1:7891"
-                  />
-                )}
-              </div>
-            </Col>
-
-            <Col xs={24} sm={12}>
-              <div className="cs-field">
-                <label className="cs-field-label">API 速率限制（QPS）</label>
-                <InputNumber
-                  min={0}
-                  max={MAX_CONNECTION_QPS}
-                  step={nutstore ? 0.1 : 0.5}
-                  value={draft.rateLimitQps}
-                  onChange={(val) => updateField('rateLimitQps', Math.max(0, Number(val) || 0))}
-                  style={{ width: '100%' }}
-                />
-                <Text size="small" type="tertiary">
-                  {qpsHint}
-                </Text>
-              </div>
-            </Col>
-          </Row>
+          <div className="cs-settings-network-fields">
+            <div className="cs-field">
+              <label className="cs-field-label">上传限速（KB/s）</label>
+              <InputNumber
+                min={0}
+                step={256}
+                value={draft.bwUpKbps}
+                onChange={(val) => updateField('bwUpKbps', Math.max(0, Number(val) || 0))}
+                style={{ width: '100%' }}
+              />
+              <Text size="small" type="tertiary" className="cs-mono">
+                {formatSpeedLimitHint(draft.bwUpKbps)}
+              </Text>
+            </div>
+            <div className="cs-field">
+              <label className="cs-field-label">下载限速（KB/s）</label>
+              <InputNumber
+                min={0}
+                step={256}
+                value={draft.bwDownKbps}
+                onChange={(val) => updateField('bwDownKbps', Math.max(0, Number(val) || 0))}
+                style={{ width: '100%' }}
+              />
+              <Text size="small" type="tertiary" className="cs-mono">
+                {formatSpeedLimitHint(draft.bwDownKbps)}
+              </Text>
+            </div>
+            <div className="cs-field cs-settings-qps">
+              <label className="cs-field-label">API 限速（QPS）</label>
+              <InputNumber
+                min={0}
+                max={MAX_CONNECTION_QPS}
+                step={nutstore ? 0.1 : 0.5}
+                value={draft.rateLimitQps}
+                onChange={(val) => updateField('rateLimitQps', Math.max(0, Number(val) || 0))}
+                style={{ width: '100%' }}
+              />
+              <Text size="small" type="tertiary">
+                {remote.driver === 'pan115' ? '默认 1.5，建议 1–2' : qpsHint}
+              </Text>
+            </div>
+          </div>
+          <div className="cs-field cs-settings-proxy">
+            <label className="cs-field-label">代理设置</label>
+            <RadioGroup
+              className="cs-radio-wrap"
+              direction="horizontal"
+              value={draft.proxyMode}
+              onChange={(e) => updateProxy({ proxyMode: e.target.value as ProxyMode })}
+            >
+              <Radio value="global">继承全局代理</Radio>
+              <Radio value="direct">强制直连</Radio>
+              <Radio value="custom">自定义代理</Radio>
+            </RadioGroup>
+            {draft.proxyMode === 'custom' && (
+              <Input
+                className="cs-mono"
+                value={draft.proxyUrl}
+                onChange={(val) => updateProxy({ proxyUrl: val })}
+                placeholder="例如 http://127.0.0.1:7890 或 socks5://127.0.0.1:7891"
+              />
+            )}
+          </div>
         </Card>
 
           {/* 4. Data Encryption (rclone crypt) */}
           <Card
+            className="cs-settings-crypt"
             title="数据加密（rclone crypt）"
             headerStyle={cardHeaderStyle}
             bodyStyle={{ padding: cardBodyPadding }}

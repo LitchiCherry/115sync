@@ -93,7 +93,7 @@ try {
     assert.equal(await page.getByText(/13 \/ 40 个文件/).count(), 0);
     await page.screenshot({path:'/tmp/provider-overview-'+width+'.png',fullPage:true});
     await page.route('**/api/v1/remotes', route => route.fulfill({json:{data:[
-      {id:'115',name:'测试 115 网盘',driver:'pan115',status:'ready',config:{},last_error:''},
+      {id:'115',name:'测试 115 网盘',driver:'pan115',status:'ready',config:{},last_error:'',proxy_url:'direct',polling_interval_sec:86400,rate_limit_qps:1.5},
     ]}}));
     await page.route('**/api/v1/system/stats', route => route.fulfill({json:{data:{today_by_remote:{
       '115':{uploaded_cnt:128,downloaded_cnt:12,bytes_up:17700000000,bytes_down:900000000},
@@ -124,11 +124,31 @@ try {
     await page.route('**/api/v1/conflicts**', route => route.fulfill({json:{data:[]}}));
     await page.route('**/api/v1/system/settings', route=>route.fulfill({json:{data:{}}}));
     await page.route('**/api/v1/system/info', route=>route.fulfill({json:{data:{
-      version:'0.32.3-36',uptime_sec:60,os:'linux',arch:'amd64',go_version:'go',db:{file_size_bytes:1024,journal_mode:'wal'},fnos:{authorized_roots:['/vol']},
+      version:'0.32.3-37',uptime_sec:60,os:'linux',arch:'amd64',go_version:'go',db:{file_size_bytes:1024,journal_mode:'wal'},fnos:{authorized_roots:['/vol']},
     }}}));
     await page.goto('http://127.0.0.1:5176/');
     const dashboard = page.locator('.cs-daily');
+    const contrast = (bg, fg) => {
+      const lum = color => {
+        const channels=color.match(/\d+(?:\.\d+)?/g).slice(0,3).map(v=>+v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+        return .2126*channels[0]+.7152*channels[1]+.0722*channels[2];
+      };
+      const a=lum(bg),b=lum(fg);
+      return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    };
+
     await dashboard.locator('strong').filter({hasText:'140'}).waitFor();
+    const assertDailyPalette=async theme=>{
+      const palette=await dashboard.evaluate(n=>({
+        bg:getComputedStyle(n).backgroundColor,
+        fg:getComputedStyle(n).color,
+      }));
+      assert.equal(palette.bg,theme==='light'?'rgb(241, 230, 215)':'rgb(69, 57, 47)');
+      assert.ok(contrast(palette.bg,palette.fg)>=4.5,JSON.stringify(palette));
+    };
+    await page.emulateMedia({colorScheme:'light'});
+    await page.locator('html[data-theme="light"]').waitFor();
+    await assertDailyPalette('light');
     await dashboard.getByRole('button',{name:'流量'}).click();
     assert.match(await dashboard.locator('strong').innerText(), /GB/);
     await dashboard.getByRole('button',{name:'文件'}).click();
@@ -163,7 +183,7 @@ try {
         await compactSidebar.getByRole('button',{name:'全局设置',exact:true}).click();
         const about=page.getByRole('tab',{name:/关于/});
         await about.click();
-        await page.getByText('v0.32.3-36',{exact:true}).waitFor();
+        await page.getByText('v0.32.3-37',{exact:true}).waitFor();
         await page.getByRole('button',{name:'版本与更新',exact:true}).waitFor();
         await page.screenshot({path:'/tmp/115sync-about.jpg',quality:85});
         await page.getByRole('button',{name:'取消',exact:true}).filter({visible:true}).click();
@@ -229,6 +249,40 @@ try {
     await page.screenshot({path:'/tmp/115sync-schedule-'+width+'.jpg',quality:85});
     await go(/设置/);
     await page.locator('.cs-settings-actions').waitFor();
+    if (width >= 800) {
+      const assertSettingsFit=async()=>{
+        const metrics=await page.locator('.cs-connection-settings').evaluate(n=>{
+          const pane=n.closest('.semi-tabs-content');
+          const bounds=pane.getBoundingClientRect();
+          const cards=[...n.querySelectorAll('.cs-settings-grid > .semi-card, .cs-settings-actions')].map(el=>{
+            const r=el.getBoundingClientRect();
+            return {top:r.top,bottom:r.bottom,left:r.left,right:r.right};
+          });
+          return {top:bounds.top,bottom:bounds.bottom,left:bounds.left,right:bounds.right,scrollTop:pane.scrollTop,scrollHeight:pane.scrollHeight,clientHeight:pane.clientHeight,cards};
+        });
+        assert.equal(metrics.cards.length,5);
+        assert.ok(metrics.cards.every(r=>r.top>=metrics.top-1 && r.bottom<=metrics.bottom+1 && r.left>=metrics.left-1 && r.right<=metrics.right+1),JSON.stringify({width,metrics}));
+        assert.ok(metrics.scrollHeight<=metrics.clientHeight+2,JSON.stringify({width,metrics}));
+        assert.equal(metrics.scrollTop,0);
+      };
+      for(const theme of ['light','dark']){
+        await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'});
+        await page.locator(`html[data-theme="${theme}"]`).waitFor();
+        await assertSettingsFit();
+        const palette=await rail.evaluate(n=>({
+          bg:getComputedStyle(n.querySelector('.cs-nav-pill')).backgroundColor,
+          fg:getComputedStyle(n.querySelector('[aria-current=page]')).color,
+        }));
+        assert.equal(palette.bg,theme==='light'?'rgb(223, 233, 243)':'rgb(48, 69, 90)');
+        assert.ok(contrast(palette.bg,palette.fg)>=4.5, JSON.stringify(palette));
+        await page.screenshot({path:'/tmp/115sync-settings-'+theme+'-'+width+'.jpg',quality:90});
+      }
+      await page.getByText('自定义代理',{exact:true}).click();
+      await page.getByPlaceholder(/例如 http:/).fill('http://127.0.0.1:7890');
+      await assertSettingsFit();
+      await page.locator('.cs-settings-actions').getByText('重置',{exact:true}).click();
+      await page.locator('.cs-settings-actions.has-changes').waitFor({state:'detached'});
+    }
     const nameInput = page.getByPlaceholder('例如：115 家庭备份');
     await nameInput.fill('测试修改');
     await page.locator('.cs-settings-actions.has-changes').waitFor();
@@ -243,6 +297,7 @@ try {
     await page.screenshot({path:'/tmp/115sync-history-'+width+'.jpg',quality:85});
     await go(/总览/);
     await dashboard.waitFor();
+    await assertDailyPalette('dark');
     assert.equal(await rail.locator('.cs-nav-pill').evaluate(n=>n.getAnimations().length),0);
     await page.emulateMedia({colorScheme:'light', reducedMotion:'no-preference'});
     await rail.locator('button').evaluateAll(nodes=>{nodes[1].click();nodes[3].click();nodes[0].click()});

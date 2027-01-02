@@ -20,7 +20,7 @@ export default function StorageArt() {
         <path d="M23 108Q23 97 35 99L138 120Q150 122 150 133V159Q150 171 137 168L34 147Q23 145 23 135Z" fill={'url(#'+id+'case)'}/>
         <path d="M34 115Q34 110 41 111L132 130Q139 131 139 137V151Q139 158 131 156L41 137Q34 135 34 129Z" fill="#1a3735"/>
         <path d="m46 122 44 9m-44-3 32 7" stroke="#55716c" strokeWidth="3" strokeLinecap="round"/>
-        <circle cx="124" cy="143" r="5" fill="#c4fa78"/>
+        <circle cx="124" cy="143" r="5" fill="#a0c5a9"/>
         <path d="m165 134 26-16m-26 23 26-16" stroke="#57726d" strokeWidth="3" strokeLinecap="round"/>
       </g>
       <g transform="translate(68 8) rotate(7 66 46)">

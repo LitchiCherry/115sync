@@ -2,7 +2,7 @@
 :root, body {
   --paper:#f8f9f5; --surface:#fff; --ink:#172b26; --quiet:#51635e;
   --rule:#dfe6df; --wash:#eef2ed; --key:#146653; --on-key:#fff;
-  --lime:#ddf5b5; --leaf:#215735; --sky:#dcecff; --blue:#214f82;
+  --selection:#dfe9f3; --selection-ink:#254b70; --sand:#f1e6d7; --sand-ink:#694c34; --leaf:#215735; --sky:#dcecff; --blue:#214f82;
   --peach:#ffe3d3; --rust:#893e1b; --mint:#e6f5ea; --ice:#eaf3ff;
   --lift:0 2px 3px #142c2410,0 10px 30px -17px #15392e33;
   --float:0 5px 14px #192f2721,0 20px 60px -16px #142a2533;
@@ -11,8 +11,8 @@
 }
 html[data-theme=dark],body[theme-mode=dark] {
   --paper:#101716; --surface:#1a2423; --ink:#f1f6f2; --quiet:#b3c6bf;
-  --rule:#35443f; --wash:#25332f; --key:#a8e8be; --on-key:#10291e;
-  --lime:#29472f; --leaf:#cdf6a8; --sky:#203c57; --blue:#c1dfff;
+  --rule:#35443f; --wash:#25332f; --key:#97bfb7; --on-key:#10291e;
+  --selection:#30455a; --selection-ink:#deebf8; --sand:#45392f; --sand-ink:#eedac4; --leaf:#b1cdbc; --sky:#203c57; --blue:#c1dfff;
   --peach:#503127; --rust:#ffbf99; --mint:#243d32; --ice:#223549;
   --lift:0 2px 3px #0002,0 14px 28px -16px #0007;
   --float:0 8px 44px #0007;
@@ -24,8 +24,8 @@ html body,html body[theme-mode=dark] {
   --semi-color-text-2:var(--quiet); --semi-color-text-3:var(--quiet);
   --semi-color-border:var(--rule); --semi-color-primary:var(--key);
   --semi-color-primary-hover:var(--leaf); --semi-color-primary-active:var(--key);
-  --semi-color-primary-light-default:var(--mint); --semi-color-primary-light-hover:var(--lime);
-  --semi-color-primary-light-active:var(--lime);
+  --semi-color-primary-light-default:var(--mint); --semi-color-primary-light-hover:var(--selection);
+  --semi-color-primary-light-active:var(--selection);
   --semi-color-success:var(--key); --semi-color-warning:var(--rust);
   --semi-color-link:var(--key);
   color:var(--ink);
@@ -74,9 +74,9 @@ body :is(button,[tabindex],summary,a):focus-visible {outline:2px solid var(--key
 .cs-console-nav button {padding:8px 12px;gap:12px;font-size:14px}
 .cs-console-nav button:hover {color:var(--ink);background:var(--wash)}
 .cs-console-nav button[aria-current=page],.cs-dock button[aria-current=page] {
-  background:transparent;color:var(--leaf);font-weight:700;
+  background:transparent;color:var(--selection-ink);font-weight:700;
 }
-.cs-nav-pill {transition:none!important;position:absolute;z-index:-1;background:var(--lime);border-radius:14px;pointer-events:none}
+.cs-nav-pill {transition:none!important;position:absolute;z-index:-1;background:var(--selection);border-radius:14px;pointer-events:none}
 .cs-console-nav small {background:var(--wash);color:var(--ink);min-width:22px;text-align:center}
 .cs-console-nav .cs-console-attention,.cs-dock small {color:var(--rust);background:var(--peach)}
 .cs-console .cs-sidebar-footer-v2 {margin:8px 12px;padding:12px 0;gap:4px}
@@ -106,7 +106,7 @@ body :is(button,[tabindex],summary,a):focus-visible {outline:2px solid var(--key
   display:flex;flex-direction:column;gap:16px;box-shadow:var(--lift),inset 0 1px 1px #ffffff50;
   font-variant-numeric:tabular-nums; container-type:inline-size;
 }
-.cs-daily {background:var(--lime);color:var(--leaf)}
+.cs-daily {background:var(--sand);color:var(--sand-ink)}
 .cs-running {background:var(--sky);color:var(--blue)}
 .cs-overview-summary header {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;flex-wrap:wrap}
 .cs-overview-summary h2 {font-size:18px;font-weight:650;line-height:1.4;margin:0}
@@ -177,7 +177,7 @@ body :is(button,[tabindex],summary,a):focus-visible {outline:2px solid var(--key
 .cs-task-folder {display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;color:var(--rust);background:var(--peach)}
 .cs-task-tools.cs-mobile-card-actions {grid-column:2;grid-row:1;padding:0;gap:5px}
 .cs-task-tools .semi-button {padding-inline:11px}
-.cs-task-tools .semi-button-primary {background:var(--lime);color:var(--leaf)}
+.cs-task-tools .semi-button-primary {background:var(--selection);color:var(--selection-ink)}
 .cs-task-meta {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:13px;color:var(--quiet);font-variant-numeric:tabular-nums;order:3}
 .cs-task-meta details {margin-left:auto;max-width:100%;overflow-wrap:anywhere}
 .cs-task-meta summary {text-align:right;cursor:pointer;font-weight:600;color:var(--key)}
@@ -189,7 +189,7 @@ body :is(button,[tabindex],summary,a):focus-visible {outline:2px solid var(--key
 .cs-task-steps li:not(:last-child)::after {top:calc(1.5em + 18px);height:2px}
 .cs-task-step-mark {width:24px;height:24px;font-size:12px;font-weight:650}
 .cs-task-steps li.is-complete .cs-task-step-mark {background:var(--key);color:var(--on-key);border-color:var(--key);animation:cs-check .28s var(--ease)}
-.cs-task-steps li.is-current .cs-task-step-mark {background:var(--lime);color:var(--leaf);box-shadow:0 0 0 4px var(--mint)}
+.cs-task-steps li.is-current .cs-task-step-mark {background:var(--selection);color:var(--selection-ink);box-shadow:0 0 0 4px var(--mint)}
 .cs-phase-track {height:5px;background:var(--wash);border-radius:9px;overflow:hidden}
 .cs-phase-track span {display:block;height:100%;transform-origin:left;transition:transform .38s var(--ease);background:var(--key)}
 .cs-task-scan-sides {gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -246,7 +246,7 @@ body :is(button,[tabindex],summary,a):focus-visible {outline:2px solid var(--key
 .cs-week-summary > div {flex:1;min-width:120px;height:8px;border-radius:8px;overflow:hidden;background:#7a94b43b}
 .cs-week-summary i {display:block;height:100%;background:var(--blue);transform-origin:left;transition:transform .25s var(--ease)}
 .cs-settings-actions {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;position:sticky;bottom:0;z-index:3;padding:12px 16px;border-radius:18px;background:var(--surface);box-shadow:var(--lift);border:1px solid var(--rule)}
-.cs-settings-actions.has-changes {background:var(--lime);color:var(--leaf)}
+.cs-settings-actions.has-changes {background:var(--sand);color:var(--sand-ink)}
 .cs-console .cs-settings-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .cs-settings-grid .semi-card-header {border:0}
 .cs-settings-grid .semi-card-header-title {display:flex;align-items:center;gap:10px}
@@ -386,4 +386,32 @@ body .cs-modal-footer .semi-button-primary {min-height:40px;padding-inline:22px}
 }
 @media(max-width:799px) {
   .cs-console .cs-sidebar-primary-actions .semi-button,.cs-console .cs-sidebar-footer-util .semi-button {min-width:44px;min-height:44px}
+}
+
+/* Connection settings: all four sections fit the normal fnOS client area.
+   Intrinsic heights allow long credential errors and custom proxy values to scroll. */
+.cs-connection-settings {gap:10px}
+.cs-connection-settings .cs-settings-grid {gap:10px}
+.cs-settings-basic-fields,.cs-settings-network-fields {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;align-items:start;
+}
+.cs-settings-help,.cs-settings-qps {grid-column:1/-1}
+.cs-connection-settings .cs-settings-grid > .semi-card {min-width:0}
+.cs-connection-settings .cs-settings-grid .semi-card-header-title {font-size:15px}
+.cs-connection-settings .cs-settings-grid .semi-card-header-title::before {width:5px;height:13px}
+.cs-connection-settings .cs-field {gap:5px;min-width:0}
+.cs-connection-settings .cs-field-label {font-size:13px;line-height:1.4}
+.cs-connection-settings .cs-field .semi-typography,.cs-settings-help {line-height:1.4}
+.cs-settings-proxy .cs-radio-wrap {gap:4px 10px}
+.cs-connection-settings .cs-settings-actions {padding:5px 12px;border-radius:13px;gap:8px}
+@media(min-width:800px) {
+  .cs-console .cs-connection-settings .cs-settings-grid {
+    grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:stretch;gap:10px;
+  }
+  .cs-console .cs-connection-settings .cs-settings-grid > .semi-card {border-radius:16px}
+  .cs-connection-settings .cs-field :is(.semi-input-wrapper,.semi-input-number) {min-height:30px}
+  .cs-settings-network-fields {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cs-settings-qps {grid-column:auto}
+  .cs-settings-network-fields .cs-field-label {min-height:2.8em;align-items:end}
+  .cs-connection-settings .cs-settings-actions .semi-button {min-height:30px}
 }

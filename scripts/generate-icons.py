@@ -126,7 +126,7 @@ def render_icon(size: int) -> bytes:
         for px in range(size):
             x = ((px + 0.5) / size) * 2.0 - 1.0
 
-            # 1. Rounded lime tile, matching the dashboard.
+            # 1. Muted slate-blue tile, matching the navigation.
             d_bg = sd_rounded_box(x, y, 0.91, 0.91, 0.39)
             bg_alpha = 1.0 - smoothstep(-edge, edge, d_bg)
             if bg_alpha <= 0.0:
@@ -134,9 +134,9 @@ def render_icon(size: int) -> bytes:
                 continue
 
             g = clamp((x + y + 1.8) / 3.6, 0.0, 1.0)
-            r = 229.0 + (184.0 - 229.0) * g
-            gr = 249.0 + (221.0 - 249.0) * g
-            b = 189.0 + (139.0 - 189.0) * g
+            r = 155.0 + (73.0 - 155.0) * g
+            gr = 177.0 + (101.0 - 177.0) * g
+            b = 203.0 + (134.0 - 203.0) * g
 
             # Subtle top radial glow for depth.
             glow_d = math.hypot(x * 0.95, y + 0.55)
@@ -144,7 +144,7 @@ def render_icon(size: int) -> bytes:
             glow = glow * glow * 0.20
             r = r + (255.0 - r) * glow
             gr = gr + (255.0 - gr) * glow
-            b = b + (235.0 - b) * glow
+            b = b + (255.0 - b) * glow
 
             # Crisp subtle inner rim highlight.
             rim = math.exp(-((d_bg + 0.022) / 0.024) ** 2) * 0.14
@@ -156,7 +156,7 @@ def render_icon(size: int) -> bytes:
             d_shadow = sd_cloud(x, y - 0.065)
             shadow_alpha = (1.0 - smoothstep(-0.02, 0.09, d_shadow)) * 0.22
             if shadow_alpha > 0.0:
-                r, gr, b, _ = blend_over(r, gr, b, 1.0, 29.0, 74.0, 48.0, shadow_alpha)
+                r, gr, b, _ = blend_over(r, gr, b, 1.0, 25.0, 45.0, 73.0, shadow_alpha)
 
             # 3. Crisp white cloud emblem.
             d_cloud = sd_cloud(x, y)
@@ -164,9 +164,9 @@ def render_icon(size: int) -> bytes:
             if cloud_alpha > 0.0:
                 # Very slight vertical sheen on the white cloud.
                 cy_t = clamp((y + 0.37) / 0.71, 0.0, 1.0)
-                cr = 242.0 - 58.0 * cy_t
-                cg = 250.0 - 30.0 * cy_t
-                cb = 255.0 - 4.0 * cy_t
+                cr = 255.0 - 24.0 * cy_t
+                cg = 251.0 - 19.0 * cy_t
+                cb = 244.0 - 15.0 * cy_t
                 r, gr, b, _ = blend_over(r, gr, b, 1.0, cr, cg, cb, cloud_alpha)
 
             # 4. Bidirectional circular sync emblem centered inside the cloud.
