@@ -231,35 +231,10 @@ body[theme-mode='dark'] .cs-console {
   gap: 14px;
 }
 
-.cs-overview-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.cs-overview-facts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-}
-
-.cs-overview-facts dt,
 .cs-overview-issue p {
   color: var(--console-muted);
   font-size: 13px;
   overflow-wrap: anywhere;
-}
-
-.cs-overview-facts dd {
-  margin: 3px 0 0;
-  font-size: 20px;
-  font-weight: 650;
-}
-
-.cs-overview-facts small {
-  font-size: 11px;
-  font-weight: 400;
 }
 
 .cs-overview-issue {
@@ -276,12 +251,6 @@ body[theme-mode='dark'] .cs-console {
 
 .cs-overview-issue p {
   margin: 4px 0 0;
-}
-
-@media (max-width: 620px) {
-  .cs-overview-summary {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .cs-task-milestones {
@@ -425,5 +394,5 @@ body[theme-mode='dark'] .cs-console {
 .cs-console :is(.semi-button, .semi-tag) { font-style: normal; }
 .cs-console .semi-card-header { padding-block: 12px; }
 .cs-console .semi-card-body { min-width: 0; }
-.cs-console .cs-overview-facts dd { font-variant-numeric: tabular-nums; }
-@media (max-width: 420px) { .cs-task-scan-sides { grid-template-columns: minmax(0, 1fr); } }
+
+

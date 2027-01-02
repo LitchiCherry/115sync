@@ -57,4 +57,4 @@ jobs:
           path: dist/*.fpk
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release view "v$(cat VERSION)" >/dev/null 2>&1 || gh release create "v$(cat VERSION)" dist/*.fpk dist/SHA256SUMS --target "$GITHUB_SHA" --notes-file HC620.md
+        run: gh release view "v$(cat VERSION)" >/dev/null 2>&1 || gh release create "v$(cat VERSION)" dist/*.fpk dist/SHA256SUMS --target "$GITHUB_SHA" --notes "$(git log -1 --format=%B)"

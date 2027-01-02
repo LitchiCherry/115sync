@@ -21,7 +21,6 @@ import {
 } from '@douyinfe/semi-ui';
 import {
   IconAlertTriangle,
-  IconCalendar,
   IconChevronDown,
   IconClose,
   IconHistory,
@@ -48,6 +47,7 @@ import { notify } from './lib/notify';
 import { operationsApi, type PendingItem } from './lib/operationsApi';
 import { useViewport } from './lib/useViewport';
 import { useWSStore } from './lib/ws';
+import ConsoleNav, { consolePages, usePaneMotion, type ConnectionTabKey } from './components/ConsoleNav';
 import ActivityPopover from './components/ActivityPopover';
 import ProviderIcon from './components/ProviderIcon';
 import ScheduleGrid7x24 from './components/ScheduleGrid7x24';
@@ -94,15 +94,6 @@ function ModalLoading(): JSX.Element {
     </div>
   );
 }
-
-type ConnectionTabKey = 'overview' | 'tasks' | 'schedule' | 'settings' | 'history';
-const consolePages = [
-  { key: 'overview', title: '连接总览', icon: IconMenu },
-  { key: 'tasks', title: '任务列表', icon: IconSync },
-  { key: 'history', title: '历史记录', icon: IconHistory },
-  { key: 'schedule', title: '同步计划', icon: IconCalendar },
-  { key: 'settings', title: '连接设置', icon: IconSetting },
-] as const satisfies ReadonlyArray<{ key: ConnectionTabKey; title: string; icon: typeof IconMenu }>;
 
 type GlobalHistoryTabKey = 'logs' | 'conflicts' | 'runs';
 
@@ -692,6 +683,7 @@ export default function App() {
     return remotes.find((r) => r.id === selectedRemoteId) ?? remotes[0] ?? null;
   }, [remotes, selectedRemoteId]);
 
+  const paneRef = usePaneMotion(activeTab, selectedRemote?.id ?? null);
   const selectedTasks = useMemo(() => {
     if (!selectedRemote) return [];
     return tasksByRemote.get(selectedRemote.id) ?? [];
@@ -1008,21 +1000,7 @@ export default function App() {
         </div>
   
         {!inDrawer && selectedRemote && (
-          <nav className="cs-console-nav" aria-label="连接导航">
-            {consolePages.map(({ key, title, icon: Icon }) => (
-              <button
-                key={key}
-                type="button"
-                aria-current={activeTab === key ? 'page' : undefined}
-                onClick={() => handleSwitchTab(key)}
-              >
-                <Icon />
-                <span>{title}</span>
-                {key === 'tasks' && <small>{selectedTasks.length}</small>}
-                {key === 'history' && selectedConflictCount > 0 && <small className="cs-console-attention">{selectedConflictCount}</small>}
-              </button>
-            ))}
-          </nav>
+          <ConsoleNav active={activeTab} mobile={isMobile} taskCount={selectedTasks.length} conflicts={selectedConflictCount} select={handleSwitchTab} />
         )}
         {/* Bottom-Left Connection Utility Footer */}
         <div className="cs-sidebar-footer cs-sidebar-footer-v2">
@@ -1533,7 +1511,7 @@ export default function App() {
                   </div>
                 </header>
               )}
-              <div className="cs-tabs-wrap">
+              <div className="cs-tabs-wrap" ref={paneRef} data-page={activeTab}>
                 <Tabs
                   type="line"
                   activeKey={activeTab}
@@ -1639,6 +1617,7 @@ export default function App() {
                   </TabPane>
                 </Tabs>
               </div>
+              {isMobile && <ConsoleNav active={activeTab} mobile={isMobile} taskCount={selectedTasks.length} conflicts={selectedConflictCount} select={handleSwitchTab} />}
             </Layout.Content>
           )}
         </Layout>

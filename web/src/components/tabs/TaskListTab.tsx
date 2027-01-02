@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { ComponentProps, ComponentPropsWithoutRef } from 'react';
+import type { ComponentProps } from 'react';
 import {
   DndContext,
   KeyboardSensor,
@@ -24,16 +24,13 @@ import {
   Dropdown,
   List,
   Modal,
-  Popover,
   SideSheet,
   Space,
   Switch,
-  Table,
   Tag,
   Tooltip,
   Typography,
 } from '@douyinfe/semi-ui';
-import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import {
   IconAlertTriangle,
   IconArchive,
@@ -44,9 +41,7 @@ import {
   IconFolder,
   IconHandle,
   IconHistory,
-  IconInfoCircle,
   IconLock,
-  IconMore,
   IconPause,
   IconPlay,
   IconPlus,
@@ -81,7 +76,6 @@ import {
   ListSkeleton,
   STATUS_TONE_TAG_COLOR,
   StatusTag,
-  TableSkeleton,
   type StatusTone,
 } from '../SemiFeedback';
 import TrimAclHint from '../TrimAclHint';
@@ -144,19 +138,6 @@ function TaskDragHandle({ task }: { task: SyncTaskItem }) {
   );
 }
 
-function SortableTaskRow({
-  'data-row-key': id,
-  style,
-  ...props
-}: ComponentPropsWithoutRef<'tr'> & { 'data-row-key': string }) {
-  const sortable = useSortable({ id });
-  return (
-    <TaskDragContext.Provider value={sortable}>
-      <tr {...props} data-row-key={id} ref={sortable.setNodeRef} style={{ ...style, ...taskDragStyle(sortable) }} />
-    </TaskDragContext.Provider>
-  );
-}
-
 function SortableTaskCard({ taskId, main, ...props }: ComponentProps<typeof List.Item> & { taskId: string }) {
   const sortable = useSortable({ id: taskId });
   const { setNodeRef } = sortable;
@@ -189,8 +170,7 @@ export default function TaskListTab({
   onCreateTask,
   onEditTask,
 }: TaskListTabProps) {
-  const { isMobile, isNarrow } = useViewport();
-  const showCardLayout = isMobile || isNarrow;
+  const { isMobile } = useViewport();
   const queryClient = useQueryClient();
   const { mutate: saveTaskOrder, isPending: savingTaskOrder } = useMutation({
     mutationFn: ({ remoteId, taskIds }: { remoteId: string; taskIds: string[] }) =>
@@ -333,6 +313,7 @@ export default function TaskListTab({
       <span onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex' }}>
         <Switch
           size="small"
+          aria-label={`启用任务 ${task.local_path}`}
           checked={Boolean(task.enabled)}
           loading={togglingId === task.id}
           onChange={(next) => void handleToggleEnabled(task, next)}
@@ -561,331 +542,6 @@ export default function TaskListTab({
     }
   };
 
-  const columns: ColumnProps<SyncTaskItem>[] = [
-    {
-      title: '同步目录',
-      dataIndex: 'local_path',
-      ellipsis: { showTitle: false },
-      render: (_val, record) => (
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0, width: '100%' }}>
-          {showDragHandles && <TaskDragHandle task={record} />}
-          <IconFolder style={{ color: 'var(--semi-color-text-2)', marginTop: 2, flexShrink: 0 }} />
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-              <Text
-                strong
-                className="cs-task-sync-time"
-                ellipsis={{ showTooltip: true }}
-                style={{ minWidth: 0, flex: '0 1 auto', maxWidth: '100%' }}
-              >
-                {record.local_path}
-              </Text>
-              {renderTargetsTag(record)}
-              {remote.crypt_enabled && (
-                <Tooltip content="继承此连接的 rclone crypt 端到端加密">
-                  <IconLock size="small" style={{ color: 'var(--semi-color-text-2)', flexShrink: 0 }} />
-                </Tooltip>
-              )}
-              {hashlessRemote && (
-                <Tooltip content="此云盘不提供文件内容哈希；同大小同修改时间的内容替换可能被漏检，建议开启无哈希云盘抽样审计。">
-                  <Tag size="small" color="amber" type="light" style={{ flexShrink: 0 }}>
-                    无内容哈希
-                  </Tag>
-                </Tooltip>
-              )}
-            </div>
-            <Text
-              size="small"
-              type="secondary"
-              className="cs-mono"
-              ellipsis={{ showTooltip: true }}
-              style={{ display: 'block', maxWidth: '100%', marginTop: 2 }}
-            >
-              {getSyncDirectionArrow(record.mode)} {record.remote_path}
-            </Text>
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: '同步方向',
-      dataIndex: 'mode',
-      width: 104,
-      render: (mode: SyncTaskItem['mode']) => (
-        <span title={SYNOLOGY_MODE_LABELS[mode]?.short ?? mode} style={{ display: 'inline-flex', maxWidth: '100%', minWidth: 0 }}>
-          <Tag size="small" color={isMirrorMode(mode) ? 'orange' : 'grey'} type="light" style={{ whiteSpace: 'nowrap' }}>
-            {SYNOLOGY_MODE_LABELS[mode]?.short ?? mode}
-          </Tag>
-        </span>
-      ),
-    },
-    {
-      title: '运行状态',
-      dataIndex: 'status',
-      width: 320,
-      render: (status: string, record) => {
-        const isRun = ['running', 'scanning', 'diffing'].includes(status);
-        const isErr = status === 'circuit_open' || status === 'error' || status === 'auth_expired';
-        const isPaused = status === 'paused' || !record.enabled;
-        const tone: StatusTone = isErr
-          ? 'error'
-          : isRun
-            ? 'syncing'
-            : isPaused
-              ? 'paused'
-              : 'normal';
-        const statusLabel =
-          status === 'paused' && record.enabled
-            ? '已暂停（已启用）'
-            : getStatusTagMeta(status).label;
-        const hasError = Boolean(record.last_error && record.last_error.trim());
-        const isAclError = hasError && isTrimAclPermissionError(record.last_error);
-
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Space spacing={5}>
-              {!isScanActive(status) && status !== 'running' && renderStatusTag(record, statusLabel, tone)}
-              {record.audit_running && (
-                <Tag size="small" color="blue" type="light">
-                  哈希校验中
-                </Tag>
-              )}
-              {isAclError ? (
-                <Popover
-                  trigger="click"
-                  position="bottomLeft"
-                  stopPropagation
-                  content={
-                    <div
-                      style={{
-                        maxWidth: 'min(480px, calc(100vw - 32px))',
-                        padding: '10px 12px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 8,
-                      }}
-                    >
-                      <Text strong type="danger" size="small">
-                        任务权限异常（{record.local_path}）
-                      </Text>
-                      <div
-                        className="cs-code"
-                        style={{
-                          maxHeight: 160,
-                          overflowY: 'auto',
-                          whiteSpace: 'pre-wrap',
-                          wordBreak: 'break-all',
-                          color: 'var(--semi-color-danger)',
-                        }}
-                      >
-                        {record.last_error}
-                      </div>
-                      <TrimAclHint
-                        error={record.last_error}
-                        localPath={record.local_path}
-                        compact
-                      />
-                    </div>
-                  }
-                >
-                  <Tag
-                    size="small"
-                    color="amber"
-                    type="light"
-                    style={{ cursor: 'pointer', flexShrink: 0 }}
-                  >
-                    权限排查
-                  </Tag>
-                </Popover>
-              ) : (
-                hasError && (
-                  <Tooltip
-                    content={
-                      <div style={{ maxWidth: 340, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                        {record.last_error}
-                      </div>
-                    }
-                  >
-                    <IconInfoCircle
-                      size="small"
-                      style={{
-                        color: isErr ? 'var(--semi-color-danger)' : 'var(--semi-color-text-2)',
-                        cursor: 'help',
-                      }}
-                    />
-                  </Tooltip>
-                )
-              )}
-            </Space>
-            {renderTaskActivity(record)}
-            {!isScanActive(record.status) && record.status !== 'running' && <Space spacing={5} className="cs-task-last-sync" style={{ minWidth: 0, maxWidth: '100%' }}>
-              <Text
-                size="small"
-                type="tertiary"
-                className="cs-mono"
-                ellipsis={{ showTooltip: true }}
-                style={{ display: 'block', minWidth: 0 }}
-              >
-                {record.last_sync_at ? `上次同步：${formatTimestamp(record.last_sync_at)}` : '尚未同步'}
-              </Text>
-              {!record.last_scan && renderLocalScan(record)}
-            </Space>}
-          </div>
-        );
-      },
-    },
-    {
-      title: '启用',
-      dataIndex: 'enabled',
-      width: 76,
-      align: 'center',
-      render: (_enabled: boolean, record) => renderEnabledSwitch(record),
-    },
-    {
-      title: '操作',
-      dataIndex: 'id',
-      width: 116,
-      align: 'right',
-      render: (_id: string, record) => {
-        const isBusy = ['queued', 'running', 'scanning', 'diffing'].includes(record.status);
-        const isPaused = record.status === 'paused' || !record.enabled;
-        return (
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2 }}
-          >
-            <Tooltip content="编辑任务">
-              <Button
-                size="small"
-                theme="borderless"
-                type="tertiary"
-                icon={<IconEdit />}
-                aria-label="编辑任务"
-                onClick={() => {
-                  setSelectedId(record.id);
-                  onEditTask(record);
-                }}
-              />
-            </Tooltip>
-            <Dropdown
-              trigger="click"
-              position="bottomRight"
-              render={
-                <Dropdown.Menu>
-                  <Dropdown.Item
-                    icon={<IconSync />}
-                    disabled={isBusy}
-                    onClick={() => {
-                      setSelectedId(record.id);
-                      void handleTriggerSync(record);
-                    }}
-                  >
-                    立即同步
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    icon={<IconBeaker />}
-                    onClick={() => setDryRunTask(record)}
-                  >
-                    试运行
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    icon={<IconRedo />}
-                    disabled={isBusy}
-                    onClick={() => {
-                      setSelectedId(record.id);
-                      handleTriggerRescan(record);
-                    }}
-                  >
-                    全量重扫
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    icon={<IconVerify />}
-                    disabled={isBusy || Boolean(record.audit_running)}
-                    onClick={() => {
-                      setSelectedId(record.id);
-                      handleTriggerAudit(record);
-                    }}
-                  >
-                    哈希校验
-                  </Dropdown.Item>
-                  {hashlessRemote && (
-                    <Dropdown.Item
-                      icon={<IconSearch />}
-                      disabled={isBusy || Boolean(record.audit_running)}
-                      onClick={() => {
-                        setSelectedId(record.id);
-                        handleTriggerSamplingAudit(record);
-                      }}
-                    >
-                      抽样审计
-                    </Dropdown.Item>
-                  )}
-                  <Dropdown.Item
-                    icon={<IconHistory />}
-                    onClick={() => {
-                      setSelectedId(record.id);
-                      handleOpenAuditHistory(record);
-                    }}
-                  >
-                    校验历史
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    icon={<IconArchive />}
-                    onClick={() => setTransferSafety({ task: record, view: 'trash' })}
-                  >
-                    本地回收站
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    icon={<IconServer />}
-                    onClick={() => setTransferSafety({ task: record, view: 'capacity' })}
-                  >
-                    传输空间
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    icon={isPaused ? <IconPlay /> : <IconPause />}
-                    onClick={() => {
-                      setSelectedId(record.id);
-                      void handleTogglePauseTask(record);
-                    }}
-                  >
-                    {isPaused ? '恢复' : '暂停'}
-                  </Dropdown.Item>
-                  <Dropdown.Divider />
-                  <Dropdown.Item
-                    type="danger"
-                    icon={<IconDelete />}
-                    onClick={() => {
-                      setSelectedId(record.id);
-                      handleConfirmDeleteTask(record);
-                    }}
-                  >
-                    删除
-                  </Dropdown.Item>
-                </Dropdown.Menu>
-              }
-            >
-              <Button
-                size="small"
-                theme="borderless"
-                type="tertiary"
-                icon={<IconMore />}
-                loading={
-                  busyKey === `run:${record.id}` ||
-                  busyKey === `rescan:${record.id}` ||
-                  busyKey === `pause:${record.id}` ||
-                  busyKey === `resume:${record.id}` ||
-                  busyKey === `delete:${record.id}`
-                }
-              >
-                更多
-              </Button>
-            </Dropdown>
-          </div>
-        );
-      },
-    },
-  ];
-
   const content = (
     <div className="cs-stack">
       {approvalTask && (
@@ -924,7 +580,7 @@ export default function TaskListTab({
         />
       )}
 
-      <Card
+      <Card className={tasks.length ? "cs-task-deck" : undefined}
         header={isMobile ? (
           <Space align="center" spacing={8}>
             <Text strong>任务列表</Text>
@@ -936,13 +592,8 @@ export default function TaskListTab({
         bodyStyle={{ padding: 0 }}
       >
         {loading && tasks.length === 0 ? (
-          showCardLayout ? (
-            <ListSkeleton rows={4} />
-          ) : (
-            <TableSkeleton rows={4} />
-          )
-        ) : showCardLayout ? (
-          tasks.length === 0 ? (
+          <ListSkeleton rows={4} />
+        ) : tasks.length === 0 ? (
             <EmptyState
               variant="noContent"
               title="该连接下尚无同步任务"
@@ -950,7 +601,7 @@ export default function TaskListTab({
           ) : (
               <List
                 size="small"
-                split
+                split={false}
                 dataSource={orderedTasks}
                 renderItem={(record) => {
                   const isSelected = selectedTask?.id === record.id;
@@ -977,40 +628,23 @@ export default function TaskListTab({
                       className={`cs-mobile-card-item ${isSelected ? 'cs-mobile-card-item-selected' : ''}`}
                       onClick={() => setSelectedId(record.id)}
                       main={
-                        <div className="cs-mobile-card-body">
-                          <div className="cs-mobile-card-row">
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1 }}>
-                              {showDragHandles && <TaskDragHandle task={record} />}
-                              <IconFolder style={{ color: 'var(--semi-color-text-2)', flexShrink: 0 }} />
-                              <Text
-                                strong
-                                className="cs-mono"
-                                ellipsis={{ showTooltip: false }}
-                                style={{ minWidth: 0 }}
-                              >
-                                {record.local_path}
-                              </Text>
-                              {renderTargetsTag(record)}
-                              {remote.crypt_enabled && (
-                                <IconLock size="small" style={{ color: 'var(--semi-color-text-2)', flexShrink: 0 }} />
-                              )}
+                        <div className="cs-task-board">
+                          <div className="cs-task-route">
+                            {showDragHandles && <TaskDragHandle task={record} />}
+                            <span className="cs-task-folder"><IconFolder /></span>
+                            <div className="cs-route-paths">
+                              <strong title={record.local_path}>{record.local_path}</strong>
+                              <span aria-label={SYNOLOGY_MODE_LABELS[record.mode]?.short ?? record.mode}>{getSyncDirectionArrow(record.mode)}</span>
+                              <span title={record.remote_path}>{record.remote_path}</span>
                             </div>
-                            <span style={{ flexShrink: 0 }}>{renderEnabledSwitch(record)}</span>
-                          </div>
-
-                          <Text
-                            size="small"
-                            type="secondary"
-                            className="cs-mono"
-                            style={{ wordBreak: 'break-all' }}
-                          >
-                            {getSyncDirectionArrow(record.mode)} {record.remote_path}
-                          </Text>
-
-                          <Space spacing={6} wrap>
+                            {renderTargetsTag(record)}
+                            {remote.crypt_enabled && <Tooltip content="连接已启用加密"><IconLock size="small" /></Tooltip>}
                             <Tag size="small" color={isMirrorMode(record.mode) ? 'orange' : 'grey'} type="light">
                               {SYNOLOGY_MODE_LABELS[record.mode]?.short ?? record.mode}
                             </Tag>
+                            {renderEnabledSwitch(record)}
+                          </div>
+                          <div className="cs-task-meta">
                             {!isScanActive(record.status) && record.status !== 'running' && renderStatusTag(
                               record,
                               record.status === 'paused' && record.enabled
@@ -1030,40 +664,30 @@ export default function TaskListTab({
                                 </Tag>
                               </Tooltip>
                             )}
-                            <Text size="small" type="tertiary" className="cs-mono">
-                              {record.last_sync_at ? `上次同步：${formatTimestamp(record.last_sync_at)}` : '尚未同步'}
-                            </Text>
+                            <span>{record.last_sync_at ? `上次同步：${formatTimestamp(record.last_sync_at)}` : '尚未同步'}</span>
                             {!record.last_scan && renderLocalScan(record)}
-                          </Space>
-
-                          {record.last_local_scan?.reason && (
-                            <Text size="small" type="tertiary" style={{ wordBreak: 'break-word' }}>
-                              扫描原因：{record.last_local_scan.reason}
-                            </Text>
-                          )}
-
-                          {renderTaskActivity(record)}
-
-                          <Text size="small" type="tertiary">
-                            删除：{DELETE_POLICY_LABELS[record.delete_policy] ?? record.delete_policy} · 冲突：
-                            {CONFLICT_POLICY_LABELS[record.conflict_policy] ?? record.conflict_policy}
-                          </Text>
-
+                            <details onClick={event => event.stopPropagation()}>
+                              <summary>任务策略</summary>
+                              <div>删除：{DELETE_POLICY_LABELS[record.delete_policy] ?? record.delete_policy} · 冲突：{CONFLICT_POLICY_LABELS[record.conflict_policy] ?? record.conflict_policy}</div>
+                              {record.last_local_scan?.reason && <div>扫描原因：{record.last_local_scan.reason}</div>}
+                            </details>
+                          </div>
+                          <div className="cs-task-detail">{renderTaskActivity(record)}</div>
                           {hasError && (
                             <>
-                              <Text size="small" type="danger" style={{ wordBreak: 'break-word' }}>
-                                {record.last_error}
-                              </Text>
-                              <TrimAclHint
+                              {!['error', 'auth_expired'].includes(record.status) && (
+                                <Text size="small" type="danger" style={{ overflowWrap: 'anywhere' }}>{record.last_error}</Text>
+                              )}
+                              {isMobile && <TrimAclHint
                                 error={record.last_error}
                                 localPath={record.local_path}
                                 compact
-                              />
+                              />}
                             </>
                           )}
 
                           <div
-                            className="cs-mobile-card-actions"
+                            className="cs-mobile-card-actions cs-task-tools"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <Button
@@ -1207,30 +831,6 @@ export default function TaskListTab({
                   );
                 }}
               />
-          )
-        ) : (
-          <Table
-            size="small"
-            rowKey="id"
-            columns={columns}
-            dataSource={orderedTasks}
-            components={{ body: { row: SortableTaskRow } }}
-            pagination={false}
-            scroll={{ x: 'max(100%, 680px)' }}
-            empty={
-              <EmptyState
-                variant="noContent"
-                title="该连接下尚无同步任务"
-              />
-            }
-            onRow={(record) => ({
-              className: selectedTask?.id === record?.id ? 'cs-row-selected' : '',
-              style: { cursor: 'pointer' },
-              onClick: () => {
-                if (record) setSelectedId(record.id);
-              },
-            })}
-          />
         )}
       </Card>
 

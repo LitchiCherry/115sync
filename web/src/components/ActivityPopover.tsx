@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   List,
@@ -41,6 +41,18 @@ export default function ActivityPopover({
 }: ActivityPopoverProps) {
   const { isMobile, isCompact } = useViewport();
   const [open, setOpen] = useState(false);
+
+  const anchor = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open || isMobile) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      anchor.current?.closest('button')?.focus({ preventScroll: true });
+    };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [open, isMobile]);
 
   const remoteMap = useMemo(() => {
     const map = new Map<string, RemoteItem>();
@@ -186,9 +198,9 @@ export default function ActivityPopover({
       type="tertiary"
       className={`cs-activity-trigger${isCompact ? ' is-compact' : ''}${open ? ' is-open' : ''}`}
       onClick={isMobile ? () => setOpen(true) : undefined}
-      aria-label="查看实时活动与传输状态"
+      aria-label="查看实时活动与传输状态" aria-expanded={open}
     >
-      <span className="cs-activity-speeds cs-mono">
+      <span ref={anchor} className="cs-activity-speeds cs-mono">
         {isCompact && !isSyncing && upBps === 0 && downBps === 0 ? (
           <span className="cs-activity-speed-item">空闲</span>
         ) : (

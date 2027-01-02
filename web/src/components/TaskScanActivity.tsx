@@ -19,8 +19,8 @@ export function useTaskScanProgress(tasks: SyncTaskItem[]) {
   });
 }
 
-function ScanSide({ label, side, startedAt, sampledAt, active }: {
-  label: string; side: ScanSideProgress; startedAt: string; sampledAt: number; active: boolean;
+function ScanSide({ cloud, label, side, startedAt, sampledAt, active }: {
+  cloud: boolean; label: string; side: ScanSideProgress; startedAt: string; sampledAt: number; active: boolean;
 }) {
   const received = side.received || side.done || side.dirs > 0 || side.files > 0;
   const lastData = Date.parse(side.data_at || startedAt);
@@ -29,8 +29,13 @@ function ScanSide({ label, side, startedAt, sampledAt, active }: {
   const stale = active && started && !side.done && staleSeconds >= 30;
   const state = side.done ? '✓ 扫描完成' : !started ? '未开始扫描' : !active ? '扫描未完成' : stale ? '扫描暂未推进' : '扫描中';
   return (
-    <section className="cs-task-scan-side" aria-label={label}>
-        <Text strong size="small">{label}</Text>
+    <section data-storage={cloud ? 'cloud' : 'nas'} className="cs-task-scan-side" aria-label={label}>
+        <div className="cs-scan-label">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
+            <path d={cloud ? 'M6 19a5 5 0 0 1-.4-10A7 7 0 0 1 19 10a4.5 4.5 0 1 1 0 9Z' : 'M3 13 6 5h12l3 8v6H3zM3 13h18M7 16h2M16 16h1'} />
+          </svg>
+          <Text strong size="small">{label}</Text>
+        </div>
         <div className="cs-task-scan-counts"><span>{received ? side.dirs.toLocaleString() : '—'} 个目录</span><span>{received ? side.files.toLocaleString() : '—'} 个文件</span></div>
       <div className="cs-task-scan-status">
         <span className={side.done ? 'is-done' : stale ? 'is-stalled' : active && started ? 'is-scanning' : ''}>
@@ -82,10 +87,15 @@ export function TaskScanActivity({
           );
         })}
       </ol>}
+      {active && percent !== undefined && (
+        <div className="cs-phase-track" aria-hidden="true">
+          <span style={{ transform: 'scaleX(' + percent / 100 + ')' }} />
+        </div>
+      )}
       {(
         <div className="cs-task-scan-sides">
-          <ScanSide label={upload || download ? "源目录" : "本地目录"} side={(download ? scan?.remote : scan?.local) ?? {dirs:0,files:0,directory:'',file:'',listing:false}} startedAt={scan?.started_at ?? ''} sampledAt={sampledAt} active={active} />
-          <ScanSide label={upload || download ? "目标目录" : "115 云端目录"} side={(download ? scan?.local : scan?.remote) ?? {dirs:0,files:0,directory:'',file:'',listing:false}} startedAt={scan?.started_at ?? ''} sampledAt={sampledAt} active={active} />
+          <ScanSide cloud={download} label={upload || download ? "源目录" : "本地目录"} side={(download ? scan?.remote : scan?.local) ?? {dirs:0,files:0,directory:'',file:'',listing:false}} startedAt={scan?.started_at ?? ''} sampledAt={sampledAt} active={active} />
+          <ScanSide cloud={!download} label={upload || download ? "目标目录" : "115 云端目录"} side={(download ? scan?.local : scan?.remote) ?? {dirs:0,files:0,directory:'',file:'',listing:false}} startedAt={scan?.started_at ?? ''} sampledAt={sampledAt} active={active} />
         </div>
       )}
     </div>

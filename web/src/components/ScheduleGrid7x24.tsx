@@ -346,6 +346,7 @@ export default function ScheduleGrid7x24({
             {!bandwidthGrid && <Space spacing={10} wrap>
               <Switch
                 size="small"
+                aria-label="启用计划同步"
                 checked={draftEnabled}
                 onChange={(checked) => setDraftEnabled(checked)}
               />
@@ -490,6 +491,13 @@ export default function ScheduleGrid7x24({
             />
           )}
 
+          {draftEnabled && (
+            <div className="cs-week-summary">
+              <span>本周{selectedLabel}</span>
+              <strong>{activeHours} / 168 小时</strong>
+              <div aria-hidden="true"><i style={{ transform: 'scaleX(' + activeHours / 168 + ')' }} /></div>
+            </div>
+          )}
           <div className={`cs-grid-shell ${!draftEnabled ? 'disabled' : ''}`}>
             <div
               className="cs-grid-7x24"
@@ -611,9 +619,6 @@ export default function ScheduleGrid7x24({
                 ? '点击单元格可切换运行/暂停，点击星期或小时表头可整行/整列切换，左右滑动查看 24 小时。'
                 : '按住左键拖拽涂抹单元格，点击星期或小时表头可整行/整列切换；进入暂停时段后此连接下同步任务将自动暂停。'}
             </Text>
-            <Tag size="small" color="grey" type="light">
-              {draftEnabled ? `本周${selectedLabel} ${activeHours} / 168 小时` : '计划未启用'}
-            </Tag>
           </div>
         </div>
       </Card>

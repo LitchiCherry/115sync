@@ -7,6 +7,7 @@ import zh_CN from '@douyinfe/semi-ui/lib/es/locale/source/zh_CN';
 import '@douyinfe/semi-ui/dist/css/semi.min.css';
 import './styles.css';
 import './console.css';
+import './product.css';
 import App from './App';
 
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');

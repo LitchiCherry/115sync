@@ -1,0 +1,340 @@
+/* Shared surfaces also cover Semi's portals outside the app shell. */
+:root, body {
+  --paper:#f8f9f5; --surface:#fff; --ink:#172b26; --quiet:#51635e;
+  --rule:#dfe6df; --wash:#eef2ed; --key:#146653; --on-key:#fff;
+  --lime:#ddf5b5; --leaf:#215735; --sky:#dcecff; --blue:#214f82;
+  --peach:#ffe3d3; --rust:#893e1b; --mint:#e6f5ea; --ice:#eaf3ff;
+  --lift:0 2px 3px #142c2410,0 10px 30px -17px #15392e33;
+  --float:0 5px 14px #192f2721,0 20px 60px -16px #142a2533;
+  --ease:cubic-bezier(.32,.72,0,1);
+  --fn-font-base:14px; --fn-font-md:15px; --fn-radius-sm:10px; --fn-radius-md:14px;
+}
+html[data-theme=dark],body[theme-mode=dark] {
+  --paper:#101716; --surface:#1a2423; --ink:#f1f6f2; --quiet:#b3c6bf;
+  --rule:#35443f; --wash:#25332f; --key:#a8e8be; --on-key:#10291e;
+  --lime:#29472f; --leaf:#cdf6a8; --sky:#203c57; --blue:#c1dfff;
+  --peach:#503127; --rust:#ffbf99; --mint:#243d32; --ice:#223549;
+  --lift:0 2px 3px #0002,0 14px 28px -16px #0007;
+  --float:0 8px 44px #0007;
+}
+html body,html body[theme-mode=dark] {
+  --semi-color-bg-0:var(--paper); --semi-color-bg-1:var(--surface);
+  --semi-color-bg-2:var(--surface); --semi-color-elevated-0:var(--surface);
+  --semi-color-text-0:var(--ink); --semi-color-text-1:var(--ink);
+  --semi-color-text-2:var(--quiet); --semi-color-text-3:var(--quiet);
+  --semi-color-border:var(--rule); --semi-color-primary:var(--key);
+  --semi-color-primary-hover:var(--leaf); --semi-color-primary-active:var(--key);
+  --semi-color-primary-light-default:var(--mint); --semi-color-primary-light-hover:var(--lime);
+  --semi-color-primary-light-active:var(--lime);
+  --semi-color-success:var(--key); --semi-color-warning:var(--rust);
+  --semi-color-link:var(--key);
+  color:var(--ink);
+}
+html body .cs-console {
+  --console-bg:var(--paper); --console-panel:var(--surface); --console-line:var(--rule);
+  --console-text:var(--ink); --console-accent:var(--key); --console-muted:var(--quiet);
+  --console-active:var(--mint);
+}
+.cs-console .cs-main,.cs-console .cs-mobile-header { background:var(--paper); }
+.cs-console .cs-console-header { padding:18px 24px 8px; border:0; flex-wrap:wrap; }
+.cs-console-heading {align-items:center}
+.cs-console-heading h1 {font-size:clamp(21px,2vw,27px);line-height:1.4;letter-spacing:-.035em}
+.cs-console-heading > span {border-left:1px solid var(--rule);padding-left:12px}
+.cs-console .cs-tab-bar-actions {gap:8px;flex-wrap:wrap}
+.cs-console .cs-main .semi-card, .semi-sidesheet .semi-card, .cs-cold-start-card {
+  background:var(--surface);border:1px solid var(--rule);border-radius:20px;box-shadow:var(--lift);
+}
+.cs-console .cs-main .semi-card .semi-card {box-shadow:none;border-radius:13px}
+.cs-console .cs-main .semi-card-header {padding-block:16px}
+body .semi-button, .cs-console .cs-main .semi-button:not(.semi-button-with-icon-only) {
+  border-radius:999px;transition:transform .1s ease, background-color .18s,box-shadow .18s,color .18s;
+}
+body .semi-button.semi-button-primary.semi-button-solid,body .semi-switch-checked {
+  background:var(--key);color:var(--on-key);
+}
+body .semi-button.semi-button-primary.semi-button-solid:hover {background:var(--leaf);color:var(--on-key)}
+body .semi-button.semi-button-disabled {opacity:.62}
+.cs-console-header .semi-button,.cs-sidebar-primary-actions .semi-button {min-height:36px;padding-inline:14px}
+.cs-console-heading .semi-button,.cs-console-header .semi-button-with-icon-only {min-width:36px;padding:0;border-radius:50%}
+body .semi-button[aria-label="新建任务"] {background:#ff7746;color:#321607;border-radius:50%;min-width:34px;min-height:34px;box-shadow:0 4px 10px #f06a2e26}
+body .semi-button[aria-label="新建任务"]:hover {background:#ff956a;color:#321607}
+body :is(button,[role=button],summary):not(:disabled):active {transform:scale(.98)}
+body :is(button,[tabindex],summary,a):focus-visible {outline:2px solid var(--key);outline-offset:2px}
+.cs-console .cs-sidebar-list {padding:14px 12px 4px}
+.cs-console .cs-conn-item.semi-list-item {padding:13px 10px;border-radius:17px}
+.cs-conn-item-active.semi-list-item {background:var(--sky);border-color:transparent;color:var(--blue)}
+.cs-conn-item-active.semi-list-item::before {display:none}
+.cs-console .cs-sidebar-top-actions {padding:10px 12px 14px}
+.cs-console-nav,.cs-dock {isolation:isolate;position:relative}
+.cs-console-nav {padding:16px 12px;gap:5px}
+.cs-console-nav button,.cs-dock button {
+  position:relative;color:var(--quiet);border:0;background:transparent;min-height:44px;
+  cursor:pointer;transition:color .18s,background .18s,transform .1s;border-radius:14px;
+}
+.cs-console-nav button {padding:8px 12px;gap:12px;font-size:14px}
+.cs-console-nav button:hover {color:var(--ink);background:var(--wash)}
+.cs-console-nav button[aria-current=page],.cs-dock button[aria-current=page] {
+  background:transparent;color:var(--leaf);font-weight:700;
+}
+.cs-nav-pill {position:absolute;z-index:-1;background:var(--lime);border-radius:14px;pointer-events:none}
+.cs-console-nav small {background:var(--wash);color:var(--ink);min-width:22px;text-align:center}
+.cs-console-nav .cs-console-attention,.cs-dock small {color:var(--rust);background:var(--peach)}
+.cs-console .cs-sidebar-footer-v2 {margin:8px 12px;padding:12px 0;gap:4px}
+.cs-console .cs-sidebar-footer-util {padding-inline:8px 14px;min-height:54px}
+.cs-console .cs-tabs-wrap > .semi-tabs > .semi-tabs-bar {display:none}
+.cs-console .cs-tabs-wrap > .semi-tabs > .semi-tabs-content {padding:18px 24px 32px;scrollbar-gutter:stable;overscroll-behavior:contain}
+.cs-tabs-wrap .cs-tab-pane {max-width:1440px;margin:auto}
+.cs-dock {
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-self:center;
+  width:min(460px,calc(100% - 28px));padding:6px;flex:none;
+  margin:5px 0 calc(10px + env(safe-area-inset-bottom,0px));border-radius:38px;
+  border:1px solid var(--rule);background:var(--surface);box-shadow:var(--float),inset 0 1px 1px #ffffff70;
+}
+@supports (backdrop-filter:blur(15px)) {
+  .cs-dock {background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(20px) saturate(1.4)}
+}
+.cs-dock .cs-nav-pill {border-radius:28px}
+.cs-dock button {display:grid;justify-items:center;align-content:center;gap:3px;padding:4px 0;min-height:52px;font:inherit;font-size:12px}
+.cs-dock button .semi-icon {font-size:19px}
+.cs-dock small {position:absolute;top:0;right:4%;padding:1px 4px;font-size:11px;border-radius:20px}
+
+/* Transfer mix and task summary. */
+.cs-overview-focused {gap:20px}
+.cs-overview-summary {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px}
+.cs-daily,.cs-running {
+  position:relative;min-width:0;border-radius:26px;padding:clamp(18px,2vw,30px);
+  display:flex;flex-direction:column;gap:16px;box-shadow:var(--lift),inset 0 1px 1px #ffffff50;
+  font-variant-numeric:tabular-nums; container-type:inline-size;
+}
+.cs-daily {background:var(--lime);color:var(--leaf)}
+.cs-running {background:var(--sky);color:var(--blue)}
+.cs-overview-summary header {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;flex-wrap:wrap}
+.cs-overview-summary h2 {font-size:18px;font-weight:650;line-height:1.4;margin:0}
+.cs-units {display:flex;padding:3px;background:#162f2414;border-radius:30px}
+.cs-units button,.cs-jump {background:none;border:0;font:inherit;cursor:pointer;color:inherit;font-weight:600}
+.cs-units button {border-radius:24px;font-size:13px;padding:7px 14px;transition:background .18s,box-shadow .18s}
+.cs-units button[aria-pressed=true] {background:var(--surface);color:var(--ink);box-shadow:0 2px 5px #1026201c}
+.cs-storage-art {position:absolute;width:36%;max-height:68%;right:4%;top:52%;transform:translateY(-50%);filter:drop-shadow(0 9px 6px #28422d20);pointer-events:none}
+.cs-daily-value {display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;max-width:64%;overflow-wrap:anywhere}
+.cs-daily-value strong,.cs-task-ring strong {font-size:clamp(32px,11cqw,52px);line-height:1.1;letter-spacing:-.045em}
+.cs-daily-value strong {animation:cs-rise .24s var(--ease)}
+.cs-daily-value small,.cs-task-ring small {font-size:14px}
+.cs-flow-bar {width:59%;height:9px;background:#e57948;overflow:hidden;border-radius:10px}
+.cs-flow-bar[data-empty=true] {background:#66847136}
+.cs-flow-bar span {display:block;width:100%;height:100%;background:#23775b;transform-origin:left;transition:transform .38s var(--ease)}
+.cs-flow-key {display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;max-width:64%}
+.cs-flow-key span {overflow-wrap:anywhere}
+.cs-flow-key span::before {content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#23775b}
+.cs-flow-key span+span::before {background:#e57948}
+.cs-jump {align-self:flex-start;margin-top:auto;display:flex;align-items:center;gap:10px;padding:6px 12px 6px 16px;border-radius:30px;background:var(--surface);color:var(--ink);min-height:38px;font-size:14px;box-shadow:0 2px 6px #18292212}
+.cs-jump span {font-size:18px;transition:transform .24s var(--ease)}
+.cs-jump:hover span {transform:translate(2px,-2px)}
+.cs-run-stats {display:flex;flex:1;align-items:center;gap:7%;flex-wrap:wrap;row-gap:10px}
+.cs-task-ring {width:42%;min-width:90px;max-width:150px;aspect-ratio:1;display:flex;position:relative;align-items:center;justify-content:center;flex-direction:column;gap:4px}
+.cs-task-ring svg {position:absolute;inset:0;transform:rotate(-90deg);stroke:currentColor;stroke-width:8;fill:none;width:100%}
+.cs-task-ring circle:first-child {opacity:.14}
+.cs-task-ring circle:last-child {transition:stroke-dasharray .45s var(--ease)}
+.cs-task-ring small {font-size:12px}
+.cs-run-stats dl {margin:0;flex:1;min-width:100px}
+.cs-run-stats dl div {display:flex;align-items:center;justify-content:space-between;gap:6px;padding-block:8px;font-size:13px}
+.cs-run-stats dl div+div {border-top:1px solid #647b982e}
+.cs-run-stats dd {font-size:21px;font-weight:650;margin:0}
+.cs-overview-issue {padding-block:6px}
+.cs-overview-issue > div {min-width:0;overflow-wrap:anywhere}
+.cs-overview-issue button {flex-shrink:0}
+.cs-console .cs-main .cs-issues.has-issues {background:var(--peach);border-color:transparent}
+.cs-issues.has-issues .semi-card-header {border-color:#a6745729}
+.cs-issues.has-issues .semi-card-body {padding-block:10px}
+.cs-issues:not(.has-issues) {display:flex;align-items:center;flex-wrap:wrap}
+.cs-issues:not(.has-issues) .semi-card-header {border:none}
+@container (max-width: 310px) {
+  .cs-storage-art {width:30%;right:4%;top:54%}
+  .cs-flow-key {flex-direction:column;max-width:70%}
+  .cs-task-ring strong {font-size:28px}
+}
+@container (max-width: 225px) {
+  .cs-storage-art {display:none}
+  .cs-daily-value,.cs-flow-key,.cs-flow-bar {width:100%;max-width:100%}
+}
+
+/* One sortable task surface for all viewports. */
+.cs-console .cs-main .cs-task-deck.semi-card {background:none;box-shadow:none;border:none;border-radius:0;overflow:visible}
+.cs-task-deck > .semi-card-header {border:0;padding-inline:0!important}
+.cs-task-deck .semi-list-items {display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.cs-task-deck .cs-mobile-card-item.semi-list-item {
+  background:var(--surface);border:1px solid var(--rule);border-radius:22px;
+  padding:18px 20px!important;box-shadow:var(--lift);container-type:inline-size;
+}
+.cs-task-deck .cs-mobile-card-item-selected.semi-list-item {border-color:color-mix(in srgb,var(--key) 42%,var(--rule))}
+.cs-task-deck :is(.semi-list-item-body,.semi-list-item-body-main) {width:100%;min-width:0}
+.cs-task-board {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px 12px}
+.cs-task-board > * {min-width:0;grid-column:1/-1}
+.cs-task-route {grid-column:1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cs-task-route > span:last-child {align-items:center}
+.cs-route-paths {flex:1;display:flex;align-items:center;gap:10px;min-width:124px;overflow:hidden}
+.cs-route-paths > :first-child,.cs-route-paths > :last-child {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px}
+.cs-route-paths > span:nth-child(2) {font-weight:bold;color:var(--key);flex:none}
+.cs-task-folder {display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;color:var(--rust);background:var(--peach)}
+.cs-task-tools.cs-mobile-card-actions {grid-column:2;grid-row:1;padding:0;gap:5px}
+.cs-task-tools .semi-button {padding-inline:11px}
+.cs-task-tools .semi-button-primary {background:var(--lime);color:var(--leaf)}
+.cs-task-meta {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:13px;color:var(--quiet);font-variant-numeric:tabular-nums;order:3}
+.cs-task-meta details {margin-left:auto;max-width:100%;overflow-wrap:anywhere}
+.cs-task-meta summary {text-align:right;cursor:pointer;font-weight:600;color:var(--key)}
+.cs-task-meta details[open] div {margin-top:5px}
+.cs-task-detail {display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.cs-task-milestones {gap:12px}
+.cs-task-steps {padding-top:4px}
+.cs-task-steps li {font-size:13px;gap:6px;align-content:stretch;grid-template-rows:minmax(1.5em,auto) 24px auto}
+.cs-task-steps li:not(:last-child)::after {top:calc(1.5em + 18px);height:2px}
+.cs-task-step-mark {width:24px;height:24px;font-size:12px;font-weight:650}
+.cs-task-steps li.is-complete .cs-task-step-mark {background:var(--key);color:var(--on-key);border-color:var(--key);animation:cs-check .28s var(--ease)}
+.cs-task-steps li.is-current .cs-task-step-mark {background:var(--lime);color:var(--leaf);box-shadow:0 0 0 4px var(--mint)}
+.cs-phase-track {height:5px;background:var(--wash);border-radius:9px;overflow:hidden}
+.cs-phase-track span {display:block;height:100%;transform-origin:left;transition:transform .38s var(--ease);background:var(--key)}
+.cs-task-scan-sides {gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cs-task-scan-side {padding:14px 16px;border:0;border-radius:16px;gap:8px;background:var(--mint);color:var(--leaf)}
+.cs-task-scan-side[data-storage=cloud] {background:var(--ice);color:var(--blue)}
+.cs-scan-label,.cs-task-scan-status {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cs-scan-label .semi-typography {color:inherit;font-size:14px}
+.cs-task-scan-counts {font-size:15px;gap:4px 16px;font-weight:600;color:var(--ink)}
+.cs-task-scan-status {color:inherit;justify-content:space-between;font-size:12px}
+.cs-task-scan-status .is-scanning {color:inherit;font-weight:700;animation:cs-breathe 1.35s ease-in-out infinite alternate}
+.cs-task-scan-status .is-stalled {color:var(--rust);background:var(--peach);border-radius:8px;padding:2px 6px}
+.cs-task-scan-status .is-done {color:var(--leaf);font-weight:600}
+@container (max-width: 865px) {
+  .cs-task-board {grid-template-columns:minmax(0,1fr)}
+  .cs-task-tools.cs-mobile-card-actions {grid-row:auto;grid-column:1;order:4;justify-content:flex-end}
+}
+@container (max-width: 560px) {
+  .cs-task-route {gap:6px}
+  .cs-route-paths {display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 6px}
+  .cs-route-paths strong {grid-column:1/-1}
+  .cs-route-paths > span:last-child {font-size:13px}
+  .cs-task-folder {display:none}
+  .cs-task-scan-side {padding:12px 10px}
+  .cs-task-scan-sides {gap:8px}
+  .cs-task-scan-counts {display:grid;font-size:14px;overflow-wrap:anywhere}
+  .cs-task-steps li {font-size:12px}
+  .cs-task-steps li strong {display:flex;align-items:end;justify-content:center}
+  .cs-task-steps li:not(:last-child)::after {top:auto;bottom:auto;grid-row:2;align-self:center}
+  .cs-task-tools.cs-mobile-card-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .cs-task-tools .semi-button {width:100%}
+}
+@container (max-width: 292px) {
+  .cs-task-scan-sides {grid-template-columns:1fr}
+  .cs-task-steps li {overflow-wrap:anywhere}
+}
+
+/* History, schedule and settings */
+.cs-console .semi-table-thead .semi-table-row-head {background:var(--wash);color:var(--quiet);font-size:13px}
+.cs-console .semi-table-row-cell {border-color:var(--rule);background:var(--surface)}
+.cs-console .cs-history-card-header {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cs-history-card-header .semi-radioGroup {border-radius:18px;padding:4px;background:var(--wash)}
+.cs-history-card-header .semi-radio {border-radius:16px;font-weight:550}
+.cs-history-card-header .semi-radio-checked {background:var(--surface);color:var(--key);box-shadow:var(--lift)}
+.cs-history-filter-bar {background:var(--paper);padding:12px}
+.cs-history-results {animation:cs-rise .26s var(--ease)}
+.cs-filter-controls,.cs-history-header-actions {max-width:100%}
+.cs-console .cs-grid-shell {padding:12px;border-radius:16px;background:var(--paper);scroll-padding-left:64px}
+.cs-console .cs-grid-cell,.semi-sidesheet .cs-grid-cell {border-radius:6px;transition:background .14s,border-color .14s}
+.cs-grid-cell.run {opacity:1}
+.cs-grid-cell.run::after {content:"";display:block;width:4px;height:4px;border-radius:50%;margin:auto;position:relative;top:calc(50% - 2px);background:var(--on-key)}
+.cs-grid-day {position:sticky;left:0;z-index:1;background:var(--paper)}
+.cs-week-summary {display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:16px;background:var(--sky);color:var(--blue);flex-wrap:wrap}
+.cs-week-summary strong {font-size:22px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.cs-week-summary > div {flex:1;min-width:120px;height:8px;border-radius:8px;overflow:hidden;background:#7a94b43b}
+.cs-week-summary i {display:block;height:100%;background:var(--blue);transform-origin:left;transition:transform .25s var(--ease)}
+.cs-settings-actions {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;position:sticky;bottom:0;z-index:3;padding:12px 16px;border-radius:18px;background:var(--surface);box-shadow:var(--lift);border:1px solid var(--rule)}
+.cs-settings-actions.has-changes {background:var(--lime);color:var(--leaf)}
+.cs-console .cs-settings-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.cs-settings-grid .semi-card-header {border:0}
+.cs-settings-grid .semi-card-header-title {display:flex;align-items:center;gap:10px}
+.cs-settings-grid .semi-card-header-title::before {content:"";width:9px;height:18px;border-radius:4px;background:var(--key)}
+.cs-settings-grid > :nth-child(2) .semi-card-header-title::before {background:var(--blue)}
+.cs-settings-grid > :nth-child(4) .semi-card-header-title::before {background:var(--rust)}
+body .cs-field {gap:8px}
+body :is(.semi-input-wrapper,.semi-select,.semi-input-textarea-wrapper,.semi-input-number) {border-radius:11px}
+body .cs-field-label {font-weight:600}
+body .cs-field-hint {color:var(--quiet);line-height:1.65}
+body .cs-field :is(.semi-input-wrapper,.semi-select) {min-height:36px}
+.cs-task-meta .semi-tag,.cs-console .semi-tag {border-radius:8px}
+.cs-console .semi-banner {border-radius:14px}
+.cs-console .cs-runtime-strip {border-radius:14px;margin:8px 12px 0}
+
+/* Transient layers use the same surfaces in body portals. */
+body .semi-modal-content,body .semi-popover-wrapper,body .semi-dropdown-wrapper {
+  border-radius:18px;border:1px solid var(--rule);box-shadow:var(--float);background:var(--surface);
+}
+body .semi-modal-content {border-radius:24px}
+body .semi-sidesheet-inner {background:var(--paper);box-shadow:var(--float)}
+body .semi-sidesheet-right .semi-sidesheet-inner {border-radius:24px 0 0 24px}
+body .semi-sidesheet-bottom .semi-sidesheet-inner {border-radius:24px 24px 0 0}
+body .semi-sidesheet-header,body .semi-sidesheet-footer {background:var(--paper)}
+body .semi-sidesheet-title,body .semi-modal-title {font-size:20px;letter-spacing:-.02em}
+body .semi-sidesheet-body .semi-tabs-bar {background:var(--paper)}
+body .semi-dropdown-menu {padding:6px}
+body .semi-dropdown-item {border-radius:10px;min-height:36px}
+body .semi-dropdown-item:hover {background:var(--wash)}
+body .cs-activity-trigger.semi-button,body .cs-activity-trigger.is-open {background:var(--sky);color:var(--blue);border-radius:24px}
+.cs-popover-body {transform-origin:92% 0;animation:cs-expand .29s var(--ease)}
+.cs-popover-scroll > * {animation:cs-rise .24s .12s var(--ease) backwards}
+.cs-popover-scroll > :nth-child(2) {animation-delay:.145s}
+.cs-popover-body .fn-speed-chart {background:var(--ice);border-radius:15px}
+.cs-mobile-sheet .cs-popover-body {transform-origin:50% 100%;animation-duration:.38s}
+.cs-wizard-body,.cs-modal-tab-body,.semi-dropdown-menu {animation:cs-rise .24s var(--ease)}
+body .cs-modal-footer .semi-button-primary {min-height:40px;padding-inline:22px}
+.cs-cold-start .os-provider .semi-card {border-radius:18px;box-shadow:var(--lift)}
+.os-provider {transition:transform .18s var(--ease)}
+.os-provider:hover {transform:translateY(-2px)}
+.cs-folder-item {border-radius:12px}
+.cs-folder-item:hover {background:var(--mint)}
+@keyframes cs-breathe {to {opacity:.72}}
+@keyframes cs-rise {from {opacity:.25;transform:translateY(6px)}}
+@keyframes cs-expand {from {opacity:0;transform:scale(.94) translateY(-6px)}}
+@keyframes cs-check {from {transform:scale(.8)} 65% {transform:scale(1.08)}}
+@media (max-width: 1050px) {
+  .cs-console .cs-settings-grid {grid-template-columns:minmax(0,1fr)}
+  .cs-console .cs-console-header {padding:12px 14px 4px}
+  .cs-console .cs-tabs-wrap > .semi-tabs > .semi-tabs-content {padding:14px 16px 20px;scrollbar-gutter:auto}
+  .cs-overview-summary {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}
+@media (min-width:800px) and (max-width:932px), (max-width:690px) {
+  .cs-overview-summary {grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:799px) {
+  .cs-console .cs-main {background:var(--paper)}
+  .cs-console .cs-mobile-header {border:0;padding-inline:14px}
+  .cs-console .cs-task-deck .cs-mobile-card-item.semi-list-item {padding:14px!important}
+  .cs-overview-focused {gap:14px}
+  .cs-daily,.cs-running {border-radius:22px;padding:18px;gap:12px}
+  .cs-jump,.cs-units button,.semi-dropdown-item,body .semi-button:not(.semi-button-size-large) {min-height:44px}
+  body .semi-button-with-icon-only,.cs-task-route > span:last-child {min-width:44px;min-height:44px}
+  .cs-task-route > span:last-child {justify-content:center}
+  .cs-console .cs-grid-7x24,.semi-sidesheet .cs-grid-7x24 {grid-template-columns:52px repeat(24,44px);min-width:max-content}
+  body .cs-grid-7x24 :is(.cs-grid-day,.cs-grid-hdr,.cs-grid-cell) {height:44px}
+  .cs-history-card-header .semi-radio {min-height:44px}
+  body .cs-modal-footer {padding-bottom:env(safe-area-inset-bottom,0px)}
+  .cs-history-card-header .semi-radioGroup {max-width:100%;flex-wrap:wrap}
+  .cs-mobile-topbar-right {flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .os-provider:hover,body :is(button,[role=button],summary):not(:disabled):active,.cs-jump:hover span {transform:none}
+  .cs-task-scan-status .is-scanning {animation:none}
+}
+.cs-popover-body {border-radius:18px}
+.cs-console .cs-task-deck .semi-list-item-body-main {overflow:visible}
+.cs-console .cs-task-route .semi-tag {flex-shrink:0}
+.cs-task-board .cs-task-detail > div:empty {display:none}
+.cs-overview-summary h2,.cs-overview-summary dd {color:inherit}
+.cs-settings-actions .semi-button {min-width:76px}
+.cs-console .cs-history-view .semi-card-body {min-width:0}
+@media(max-width:799px) {
+  .cs-task-board .cs-task-drag-handle {height:44px;width:44px}
+  .cs-task-meta summary {min-height:44px;line-height:44px}
+  .cs-task-meta details {width:100%;margin:0}
+  .cs-task-meta summary {text-align:left}
+  .cs-task-board .cs-route-paths {min-width:100px}
+  .cs-console .cs-mobile-quickbar {gap:8px}
+}

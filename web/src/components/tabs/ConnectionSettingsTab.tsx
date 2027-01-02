@@ -277,34 +277,6 @@ export default function ConnectionSettingsTab({
             title="基本设置"
             headerStyle={cardHeaderStyle}
             bodyStyle={{ padding: cardBodyPadding }}
-            headerExtraContent={
-              <Space spacing={8} align="center" wrap>
-                {isDirty && !isMobile && (
-                  <Tag size="small" color="amber" type="light">
-                    未保存
-                  </Tag>
-                )}
-                <Button
-                  size="small"
-                  theme="light"
-                  type="tertiary"
-                  disabled={!isDirty || saving}
-                  onClick={() => setEdits({})}
-                >
-                  重置
-                </Button>
-                <Button
-                  size="small"
-                  theme="solid"
-                  type="primary"
-                  disabled={!isDirty}
-                  loading={saving}
-                  onClick={() => void handleApply()}
-                >
-                  保存
-                </Button>
-              </Space>
-            }
           >
           <Row gutter={[16, 12]}>
             <Col xs={24} sm={12}>
@@ -314,7 +286,7 @@ export default function ConnectionSettingsTab({
                   value={draft.name}
                   maxLength={64}
                   onChange={(val) => updateField('name', val)}
-                  placeholder="例如：OneDrive 家庭备份"
+                  placeholder="例如：115 家庭备份"
                 />
               </div>
             </Col>
@@ -641,6 +613,30 @@ export default function ConnectionSettingsTab({
             )}
           </div>
         </Card>
+        </div>
+        <div className={isDirty ? 'cs-settings-actions has-changes' : 'cs-settings-actions'}>
+          <strong role="status">{saving ? '正在保存…' : isDirty ? '有未保存的更改' : '连接设置'}</strong>
+              <Space spacing={8} align="center" wrap>
+                <Button
+                  size="small"
+                  theme="light"
+                  type="tertiary"
+                  disabled={!isDirty || saving}
+                  onClick={() => setEdits({})}
+                >
+                  重置
+                </Button>
+                <Button
+                  size="small"
+                  theme="solid"
+                  type="primary"
+                  disabled={!isDirty}
+                  loading={saving}
+                  onClick={() => void handleApply()}
+                >
+                  保存
+                </Button>
+              </Space>
         </div>
       </div>
     </Spin>

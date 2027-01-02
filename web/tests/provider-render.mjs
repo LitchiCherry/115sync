@@ -14,6 +14,8 @@ await writeFile('picker.html',`<!doctype html><meta name="viewport" content="wid
     import Overview from '/src/components/tabs/OverviewTab.tsx';
     import Picker from '/src/components/wizard/ProviderPickerWall.tsx';
     import '/src/styles.css';
+    import '/src/console.css';
+    import '/src/product.css';
     const root=createRoot(document.querySelector('#picker'));
     function draw(selectedDriver){root.render(React.createElement(QueryClientProvider,{client},React.createElement(Picker,{selectedDriver,onSelectDriver:draw})))}
     function Comparison() {
@@ -118,7 +120,15 @@ try {
         {task_id:'batch',direction:'download',files_done:8,files_total:40,bytes_done:800,bytes_total:4000},
       ],
     }})));
+    await page.route('**/api/v1/logs/search**', route => route.fulfill({json:{data:{items:[],total:0,has_more:false}}}));
+    await page.route('**/api/v1/conflicts**', route => route.fulfill({json:{data:[]}}));
     await page.goto('http://127.0.0.1:5176/');
+    const dashboard = page.locator('.cs-daily');
+    await dashboard.locator('strong').filter({hasText:'140'}).waitFor();
+    await dashboard.getByRole('button',{name:'流量'}).click();
+    assert.match(await dashboard.locator('strong').innerText(), /GB/);
+    await dashboard.getByRole('button',{name:'文件'}).click();
+    assert.equal(await dashboard.locator('strong').innerText(), '140');
     if (width >= 800) {
       const nav = page.getByRole('navigation', {name:'连接导航'});
       await nav.getByRole('button', {name:/连接总览/}).waitFor();
@@ -135,12 +145,15 @@ try {
       assert.equal(await page.getByRole('button', {name:'新建任务',exact:true}).count(), 1);
       assert.equal(await nav.getByRole('button', {name:/任务列表/}).getAttribute('aria-current'), 'page');
       if (width === 1280) {
+        await page.waitForTimeout(350);
         await page.screenshot({path:'/tmp/115sync-tasks.jpg',quality:78});
         await page.getByRole('button', {name:'查看实时活动与传输状态'}).filter({visible:true}).click();
         await page.getByText('正在传输', {exact:true}).waitFor();
         assert.equal(await page.getByText('最近同步记录', {exact:true}).count(), 0);
+        await page.waitForTimeout(420);
         await page.screenshot({path:'/tmp/115sync-activity.jpg',quality:78});
         await page.keyboard.press('Escape');
+        await page.getByText('正在传输',{exact:true}).waitFor({state:'hidden'});
       }
       const sidebar = page.locator('.cs-sidebar');
       assert.deepEqual(await sidebar.locator('.cs-sidebar-list, .cs-sidebar-top-actions, .cs-console-nav, .cs-sidebar-footer').evaluateAll(
@@ -160,6 +173,45 @@ try {
       await page.locator('.cs-mobile-header').waitFor();
       assert.equal(await page.getByRole('navigation', {name:'连接导航'}).count(), 0);
     }
+    const rail = page.locator(width < 800 ? '.cs-dock' : '.cs-console-nav');
+    const go = name => rail.getByRole('button',{name}).click();
+    if (width < 800) {
+      await go(/任务/);
+      await page.locator('.cs-task-board').first().waitFor();
+      assert.ok(await rail.locator('button').evaluateAll(nodes=>nodes.every(n=>n.offsetHeight>=44)));
+    }
+    await page.locator('.cs-task-board summary').first().click();
+    assert.equal(await page.locator('.cs-task-board details[open]').count(),1);
+    await page.locator('.cs-task-board summary').first().click();
+    await page.emulateMedia({colorScheme:'dark', reducedMotion:'reduce'});
+    await page.locator('html[data-theme="dark"]').waitFor();
+    await page.screenshot({path:'/tmp/115sync-tasks-dark-'+width+'.jpg',quality:85});
+    await go(/计划/);
+    await page.locator('.cs-grid-7x24').first().waitFor();
+    assert.equal(await page.locator('.cs-grid-cell').count(),168);
+    await page.screenshot({path:'/tmp/115sync-schedule-'+width+'.jpg',quality:85});
+    await go(/设置/);
+    await page.locator('.cs-settings-actions').waitFor();
+    const nameInput = page.getByPlaceholder('例如：115 家庭备份');
+    await nameInput.fill('测试修改');
+    await page.locator('.cs-settings-actions.has-changes').waitFor();
+    await go(/历史/);
+    await page.getByText('继续编辑',{exact:true}).click();
+    assert.equal(await nameInput.inputValue(),'测试修改');
+    await page.locator('.cs-settings-actions').getByText('重置',{exact:true}).click();
+    await page.locator('.cs-settings-actions.has-changes').waitFor({state:'detached'});
+    await page.screenshot({path:'/tmp/115sync-settings-'+width+'.jpg',quality:85});
+    await go(/历史/);
+    await page.locator('.cs-history-view').waitFor();
+    await page.screenshot({path:'/tmp/115sync-history-'+width+'.jpg',quality:85});
+    await go(/总览/);
+    await dashboard.waitFor();
+    assert.equal(await rail.locator('.cs-nav-pill').evaluate(n=>n.getAnimations().length),0);
+    await page.emulateMedia({colorScheme:'light', reducedMotion:'no-preference'});
+    await rail.locator('button').evaluateAll(nodes=>{nodes[1].click();nodes[3].click();nodes[0].click()});
+    await page.waitForTimeout(450);
+    assert.match(await rail.locator('[aria-current=page]').innerText(),/总览/);
+    await dashboard.waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:'/tmp/provider-console-'+width+'.png',fullPage:true});
     assert.deepEqual(errors,[]);

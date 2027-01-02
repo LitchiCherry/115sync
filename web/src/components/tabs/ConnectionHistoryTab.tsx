@@ -912,11 +912,13 @@ export default function ConnectionHistoryTab({
   return (
     <div className="cs-stack">
       <Card
+        className="cs-history-view"
         header={cardHeader}
         headerLine
         headerStyle={{ padding: '10px 14px' }}
         bodyStyle={{ padding: 0 }}
       >
+        <div key={subView} className="cs-history-results">
         {/* Sub-view 1: File Action History */}
         {subView === 'logs' && (
           <>
@@ -1324,6 +1326,7 @@ export default function ConnectionHistoryTab({
             )}
           </>
         )}
+        </div>
       </Card>
     </div>
   );
