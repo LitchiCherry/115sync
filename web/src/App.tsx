@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   Card,
-  Dropdown,
   Layout,
   List,
   Modal,
@@ -26,14 +25,13 @@ import {
   IconHistory,
   IconLock,
   IconMenu,
-  IconMore,
   IconPause,
   IconPlay,
   IconPlus,
   IconRefresh,
   IconSetting,
   IconSync,
-  IconUnlink,
+  IconMinus,
 } from '@douyinfe/semi-icons';
 import {
   api,
@@ -276,8 +274,6 @@ export default function App() {
     retry: false,
   });
   const currentVersion = sysInfo?.version || updateInfo?.current_version;
-  const versionLabel = currentVersion ? `v${currentVersion}` : '版本与更新';
-  const versionButtonLabel = currentVersion ? `当前版本 ${versionLabel}，查看版本与更新` : '查看版本与更新';
 
   const handleDismissVersion = useCallback((version: string) => {
     setDismissedVersion(version);
@@ -950,10 +946,9 @@ export default function App() {
             <Tooltip content="创建新云端连接" position="bottomLeft">
               <span className="cs-sidebar-action-wrap">
                 <Button
-                  block
-                  size="default"
-                  theme="solid"
-                  type="primary"
+                  size="small"
+                  theme="borderless"
+                  type="tertiary"
                   className="cs-sidebar-btn-add"
                   icon={<IconPlus />}
                   onClick={() => {
@@ -961,9 +956,7 @@ export default function App() {
                     openWizard(null);
                   }}
                   aria-label="创建新连接"
-                >
-                  添加
-                </Button>
+                />
               </span>
             </Tooltip>
   
@@ -983,18 +976,15 @@ export default function App() {
                 <Tooltip content="移除选中的云端连接" position="bottom">
                   <span className="cs-sidebar-action-wrap">
                     <Button
-                      block
-                      size="default"
-                      theme="light"
-                      type="danger"
+                      size="small"
+                      theme="borderless"
+                      type="tertiary"
                       className="cs-sidebar-btn-unlink"
-                      icon={<IconUnlink />}
+                      icon={<IconMinus />}
                       disabled={!selectedRemote}
                       loading={unlinking}
                       aria-label="移除连接"
-                    >
-                      移除
-                    </Button>
+                    />
                   </span>
                 </Tooltip>
               </span>
@@ -1038,90 +1028,45 @@ export default function App() {
               setGlobalSettingsOpen(true);
             }}
           >
-            全局设置
+            <span className="cs-sidebar-nav-btn-inner">全局设置{hasVisibleUpdate && <Badge dot type="primary" />}</span>
           </Button>
         </div>
       </div>
 
-      <div className="cs-sidebar-footer-util">
-        <Space spacing={2} style={{ flexShrink: 0 }}>
-          <Dropdown
-            trigger="click"
-            position="topRight"
-            render={
-              <Dropdown.Menu>
-                <Dropdown.Item
-                  icon={<IconPause />}
-                  disabled={remotes.length === 0 || bulkActionLoading}
-                  onClick={() => {
-                    if (inDrawer) setMobileDrawerOpen(false);
-                    void handlePauseAllRemotes();
-                  }}
-                >
-                  暂停全部连接
-                </Dropdown.Item>
-                <Dropdown.Item
-                  icon={<IconPlay />}
-                  disabled={remotes.length === 0 || bulkActionLoading}
-                  onClick={() => {
-                    if (inDrawer) setMobileDrawerOpen(false);
-                    void handleResumeAllRemotes();
-                  }}
-                >
-                  恢复全部连接
-                </Dropdown.Item>
-                {selectedRemote?.crypt_enabled && (
-                  <Dropdown.Item
-                    icon={<IconLock />}
-                    onClick={() => {
-                      if (inDrawer) setMobileDrawerOpen(false);
-                      if (selectedRemote) setCryptGuideRemote(selectedRemote);
-                    }}
-                  >
-                    查看 rclone 解密指南
-                  </Dropdown.Item>
-                )}
-              </Dropdown.Menu>
-            }
-          >
-            <span>
-              <Tooltip content="全局操作" position="top">
-                <Button
-                  size="small"
-                  theme="borderless"
-                  type="tertiary"
-                  icon={<IconMore />}
-                  loading={bulkActionLoading}
-                  aria-label="全局操作"
-                />
-              </Tooltip>
-            </span>
-          </Dropdown>
-
-        </Space>
-        <Tooltip
-          content={
-            hasVisibleUpdate && updateInfo?.latest_version
-              ? `发现新版本 v${updateInfo.latest_version}，点击查看更新日志并下载`
-              : '查看版本与更新'
-          }
-          position="topLeft"
-        >
+      <div className="cs-sidebar-footer-util" role="group" aria-label="全部连接操作">
+        <Tooltip content="恢复全部连接" position="top">
           <Button
-            size="small"
-            theme="borderless"
-            type="tertiary"
-            className={`cs-sidebar-version cs-mono${hasVisibleUpdate ? ' has-update' : ''}`}
+            size="small" theme="borderless" type="tertiary" icon={<IconPlay />}
+            disabled={remotes.length === 0 || bulkActionLoading}
+            aria-label="恢复全部连接"
             onClick={() => {
               if (inDrawer) setMobileDrawerOpen(false);
-              setUpdateModalOpen(true);
+              void handleResumeAllRemotes();
             }}
-            aria-label={versionButtonLabel}
-          >
-            <span>{versionLabel}</span>
-            {hasVisibleUpdate && <Badge dot type="primary" />}
-          </Button>
+          />
         </Tooltip>
+        <Tooltip content="暂停全部连接" position="top">
+          <Button
+            size="small" theme="borderless" type="tertiary" icon={<IconPause />}
+            disabled={remotes.length === 0 || bulkActionLoading}
+            aria-label="暂停全部连接"
+            onClick={() => {
+              if (inDrawer) setMobileDrawerOpen(false);
+              void handlePauseAllRemotes();
+            }}
+          />
+        </Tooltip>
+        {selectedRemote?.crypt_enabled && (
+          <Tooltip content="查看 rclone 解密指南" position="top">
+            <Button size="small" theme="borderless" type="tertiary" icon={<IconLock />}
+              aria-label="查看 rclone 解密指南"
+              onClick={() => {
+                if (inDrawer) setMobileDrawerOpen(false);
+                setCryptGuideRemote(selectedRemote);
+              }}
+            />
+          </Tooltip>
+        )}
       </div>
     </>
   );
@@ -1182,28 +1127,6 @@ export default function App() {
             </Card>
 
             <div className="cs-cold-start-footer">
-              <Space spacing={8} align="center" wrap>
-                <Tooltip
-                  content={
-                    hasVisibleUpdate && updateInfo?.latest_version
-                      ? `发现新版本 v${updateInfo.latest_version}，点击查看更新日志并下载`
-                      : '查看版本与更新'
-                  }
-                  position="top"
-                >
-                  <Button
-                    size="small"
-                    theme="borderless"
-                    type="tertiary"
-                    className={`cs-sidebar-version cs-mono${hasVisibleUpdate ? ' has-update' : ''}`}
-                    onClick={() => setUpdateModalOpen(true)}
-                    aria-label={versionButtonLabel}
-                  >
-                    <span>{versionLabel}</span>
-                    {hasVisibleUpdate && <Badge dot type="primary" />}
-                  </Button>
-                </Tooltip>
-              </Space>
               <Space spacing={8} wrap>
                 <Button size="small" theme="light" type="tertiary" icon={<IconAlertTriangle />} onClick={() => setOperationsOpen(true)}>
                   待处理中心{pendingCenter?.count ? ` (${pendingCenter.count})` : ''}
@@ -1715,6 +1638,9 @@ export default function App() {
         <Suspense fallback={<ModalLoading />}>
           <GlobalSettingsModal
             visible
+            currentVersion={currentVersion}
+            hasUpdate={hasVisibleUpdate}
+            onOpenUpdate={() => setUpdateModalOpen(true)}
             initialTab={openMaintenance ? 'system' : undefined}
             onCancel={() => { setGlobalSettingsOpen(false); setOpenMaintenance(false); }}
             onSaved={() => {

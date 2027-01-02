@@ -38,8 +38,8 @@ await writeFile('picker.html',`<!doctype html><meta name="viewport" content="wid
 await server.listen();
 const browser=await chromium.launch();
 try {
-  for (const width of [390,960,1280]) {
-    const page=await browser.newPage({viewport:{width,height:width === 960 ? 680 : 844}});
+  for (const width of [390,960,1100,1280]) {
+    const page=await browser.newPage({viewport:{width,height:width === 960 ? 560 : width === 1100 ? 596 : 844}});
     const errors=[];
     page.on('pageerror', error=>errors.push(error.message));
     let checked = 12;
@@ -122,6 +122,10 @@ try {
     }})));
     await page.route('**/api/v1/logs/search**', route => route.fulfill({json:{data:{items:[],total:0,has_more:false}}}));
     await page.route('**/api/v1/conflicts**', route => route.fulfill({json:{data:[]}}));
+    await page.route('**/api/v1/system/settings', route=>route.fulfill({json:{data:{}}}));
+    await page.route('**/api/v1/system/info', route=>route.fulfill({json:{data:{
+      version:'0.32.3-36',uptime_sec:60,os:'linux',arch:'amd64',go_version:'go',db:{file_size_bytes:1024,journal_mode:'wal'},fnos:{authorized_roots:['/vol']},
+    }}}));
     await page.goto('http://127.0.0.1:5176/');
     const dashboard = page.locator('.cs-daily');
     await dashboard.locator('strong').filter({hasText:'140'}).waitFor();
@@ -132,6 +136,39 @@ try {
     if (width >= 800) {
       const nav = page.getByRole('navigation', {name:'连接导航'});
       await nav.getByRole('button', {name:/连接总览/}).waitFor();
+      // Default FNOS client area: inventory, sidebar menu and footer must be fully visible.
+      const compactSidebar = page.locator('.cs-sidebar');
+      const sidebarBounds = await compactSidebar.boundingBox();
+      const scrollBounds = await compactSidebar.locator('.cs-sidebar-scroll').boundingBox();
+      const bounds = await compactSidebar.locator('.cs-console-nav button, .cs-sidebar-footer-v2 button').evaluateAll(nodes=>nodes.map(n=>{
+        const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom};
+      }));
+      assert.equal(bounds.length,8);
+      assert.ok(bounds.every(r=>r.top>=sidebarBounds.y && r.bottom<=scrollBounds.y+scrollBounds.height+1), JSON.stringify({width,bounds,scrollBounds}));
+      assert.equal(await compactSidebar.locator('.cs-sidebar-version').count(),0);
+      assert.equal(await compactSidebar.getByRole('button',{name:'全局操作'}).count(),0);
+      for(const name of ['创建新连接','移除连接','恢复全部连接','暂停全部连接']){
+        const button=compactSidebar.getByRole('button',{name,exact:true});
+        assert.equal((await button.innerText()).trim(),'');
+        assert.ok((await button.boundingBox()).width<=44);
+      }
+      const cards=await page.locator('.cs-overview-summary > section').evaluateAll(nodes=>nodes.map(n=>({top:n.getBoundingClientRect().top,bottom:n.getBoundingClientRect().bottom,left:n.getBoundingClientRect().left,right:n.getBoundingClientRect().right})));
+      assert.ok(Math.abs(cards[0].top-cards[1].top)<=2,JSON.stringify(cards));
+      assert.ok(cards[0].right<=cards[1].left && cards.every(r=>r.bottom<=page.viewportSize().height));
+      await page.getByText('有 2 个文件冲突待处理',{exact:true}).waitFor();
+      const pendingBounds=await page.locator('.cs-issues').boundingBox();
+      assert.ok(pendingBounds.y+pendingBounds.height<=page.viewportSize().height,JSON.stringify(pendingBounds));
+      if(width===1100){
+        await page.screenshot({path:'/tmp/115sync-default-window.jpg',quality:90});
+        await compactSidebar.getByRole('button',{name:'全局设置',exact:true}).click();
+        const about=page.getByRole('tab',{name:/关于/});
+        await about.click();
+        await page.getByText('v0.32.3-36',{exact:true}).waitFor();
+        await page.getByRole('button',{name:'版本与更新',exact:true}).waitFor();
+        await page.screenshot({path:'/tmp/115sync-about.jpg',quality:85});
+        await page.getByRole('button',{name:'取消',exact:true}).filter({visible:true}).click();
+        await about.waitFor({state:'hidden'});
+      }
       if (width === 1280) {
         await page.getByText('有 2 个文件冲突待处理', {exact:true}).waitFor();
         await page.screenshot({path:'/tmp/115sync-overview.jpg',quality:78});
@@ -162,7 +199,7 @@ try {
       const footer = sidebar.locator('.cs-sidebar-footer-util');
       const [sideBox, footerBox] = await Promise.all([sidebar.boundingBox(), footer.boundingBox()]);
       assert.ok(Math.abs(sideBox.y + sideBox.height - footerBox.y - footerBox.height) <= 2);
-      const menuBox = await footer.getByRole('button', {name:'全局操作', exact:true}).boundingBox();
+      const menuBox = await footer.getByRole('button', {name:'恢复全部连接', exact:true}).boundingBox();
       assert.ok(menuBox.x - footerBox.x < 20);
       assert.equal(await page.getByRole('button', {name:'切换主题', exact:true}).count(), 0);
       for (const theme of ['dark', 'light']) {

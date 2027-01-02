@@ -100,7 +100,7 @@ body :is(button,[tabindex],summary,a):focus-visible {outline:2px solid var(--key
 
 /* Transfer mix and task summary. */
 .cs-overview-focused {gap:20px}
-.cs-overview-summary {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px}
+.cs-overview-summary {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px}
 .cs-daily,.cs-running {
   position:relative;min-width:0;border-radius:26px;padding:clamp(18px,2vw,30px);
   display:flex;flex-direction:column;gap:16px;box-shadow:var(--lift),inset 0 1px 1px #ffffff50;
@@ -299,7 +299,7 @@ body .cs-modal-footer .semi-button-primary {min-height:40px;padding-inline:22px}
   .cs-console .cs-tabs-wrap > .semi-tabs > .semi-tabs-content {padding:14px 16px 20px;scrollbar-gutter:auto}
   .cs-overview-summary {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 }
-@media (min-width:800px) and (max-width:932px), (max-width:690px) {
+@media (max-width:690px) {
   .cs-overview-summary {grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:799px) {
@@ -337,4 +337,53 @@ body .cs-modal-footer .semi-button-primary {min-height:40px;padding-inline:22px}
   .cs-task-meta summary {text-align:left}
   .cs-task-board .cs-route-paths {min-width:100px}
   .cs-console .cs-mobile-quickbar {gap:8px}
+}
+
+/* Compact desktop shell: fit the fnOS default window without hiding navigation. */
+.cs-console .cs-sidebar-primary-actions {
+  display:flex;align-items:center;justify-content:flex-start;gap:4px;width:auto;
+}
+.cs-console .cs-sidebar-action-wrap {display:inline-flex;width:auto}
+.cs-console .cs-sidebar-primary-actions .semi-button {
+  width:30px;height:28px;min-width:30px;min-height:28px;padding:0;border-radius:8px;
+  background:transparent;color:var(--quiet);
+}
+.cs-console .cs-sidebar-primary-actions .semi-button:hover {background:var(--wash);color:var(--ink)}
+.cs-console .cs-sidebar-footer-util {justify-content:flex-start;gap:8px}
+.cs-console .cs-sidebar-footer-util .semi-button {width:34px;height:34px;padding:0;border-radius:10px}
+.cs-about-version {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;color:var(--quiet)}
+@media(min-width:800px) {
+  .cs-console .cs-sidebar-list {padding:8px 10px 2px;max-height:min(28dvh,150px)}
+  .cs-console .cs-conn-item.semi-list-item {padding:8px 9px;border-radius:13px}
+  .cs-console .cs-sidebar-top-actions {padding:3px 12px 7px}
+  .cs-console-nav {padding:6px 10px;gap:2px}
+  .cs-console-nav button {min-height:34px;padding:5px 10px;border-radius:10px}
+  .cs-nav-pill {border-radius:10px}
+  .cs-console .cs-sidebar-footer.cs-sidebar-footer-v2 {margin:4px 10px;padding:5px 0;gap:2px;border-top:0}
+  .cs-sidebar-footer-v2 .cs-sidebar-nav-btn.semi-button {height:34px;padding-inline:10px}
+  .cs-console .cs-sidebar-footer-util {min-height:42px;padding:3px 10px}
+  .cs-console .cs-console-header {min-height:54px;padding:9px 18px 5px}
+  .cs-console .cs-tabs-wrap > .semi-tabs > .semi-tabs-content {padding:12px 18px 18px}
+  .cs-overview-focused {gap:12px}
+  .cs-overview-summary {grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:stretch}
+  .cs-daily,.cs-running {padding:16px;gap:10px;border-radius:20px}
+  .cs-overview-summary header {min-height:30px;gap:6px}
+  .cs-overview-summary h2 {font-size:16px}
+  .cs-units button {padding:5px 10px}
+  .cs-storage-art {width:29%;right:3%;top:57%;max-height:56%}
+  .cs-daily-value strong,.cs-task-ring strong {font-size:clamp(28px,8cqw,42px)}
+  .cs-flow-bar {height:7px}
+  .cs-flow-key {gap:4px 10px;font-size:12px}
+  .cs-jump {min-height:30px;padding:3px 10px 3px 12px;font-size:13px}
+  .cs-task-ring {width:38%;min-width:76px;max-width:112px}
+  .cs-run-stats {gap:12px}
+  .cs-run-stats dl {min-width:104px}
+  .cs-run-stats dl div {padding-block:5px;font-size:12px}
+  .cs-run-stats dd {font-size:18px}
+  .cs-console .cs-main .cs-issues .semi-card-header {padding:10px 14px}
+  .cs-console .cs-main .cs-issues .semi-card-body {padding:10px 14px}
+  .cs-overview-issue p {margin-block:3px 0}
+}
+@media(max-width:799px) {
+  .cs-console .cs-sidebar-primary-actions .semi-button,.cs-console .cs-sidebar-footer-util .semi-button {min-width:44px;min-height:44px}
 }

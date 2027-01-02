@@ -77,6 +77,9 @@ export interface GlobalSettingsModalProps {
   onCancel: () => void;
   onSaved: () => void;
   initialTab?: SettingsTabKey;
+  currentVersion?: string;
+  hasUpdate?: boolean;
+  onOpenUpdate: () => void;
 }
 
 const DEFAULT_SCHEDULE: BandwidthSchedule = {
@@ -196,13 +199,16 @@ function normalizeSettings(raw?: AppSettings): AppSettings {
   };
 }
 
-type SettingsTabKey = 'bandwidth' | 'sync' | 'retention' | 'network' | 'system' | 'notifications';
+type SettingsTabKey = 'bandwidth' | 'sync' | 'retention' | 'network' | 'system' | 'notifications' | 'about';
 
 export default function GlobalSettingsModal({
   visible,
   onCancel,
   onSaved,
   initialTab = 'bandwidth',
+  currentVersion,
+  hasUpdate,
+  onOpenUpdate,
 }: GlobalSettingsModalProps) {
   const queryClient = useQueryClient();
   const { isMobile } = useViewport();
@@ -1605,7 +1611,6 @@ export default function GlobalSettingsModal({
                         row
                         size="small"
                         data={[
-                          { key: '应用版本', value: <span className="cs-mono">v{sysInfo.version}</span> },
                           { key: '运行时长', value: <span className="cs-mono">{formatDuration(sysInfo.uptime_sec)}</span> },
                           {
                             key: '数据库',
@@ -1761,6 +1766,19 @@ export default function GlobalSettingsModal({
                   </Card>
                 </>
               )}
+            </div>
+          </TabPane>
+          <TabPane itemKey="about" tab={hasUpdate ? '关于 · 有更新' : '关于'}>
+            <div className="cs-modal-tab-body">
+              <Card title="115sync" headerStyle={cardHeaderStyle}>
+                <div className="cs-about-version">
+                  <span>当前版本</span>
+                  <Text strong className="cs-mono">{sysInfo?.version || currentVersion ? `v${sysInfo?.version || currentVersion}` : '未知'}</Text>
+                </div>
+                <Button theme="light" type="primary" onClick={onOpenUpdate}>
+                  {hasUpdate ? '查看可用更新' : '版本与更新'}
+                </Button>
+              </Card>
             </div>
           </TabPane>
         </Tabs>

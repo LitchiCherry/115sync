@@ -79,9 +79,9 @@ def make_arrow_triangle(cx: float, cy: float, r: float, angle: float) -> tuple[t
     # Clockwise unit tangent and outward radial normal (screen coordinates: +y downward).
     tx, ty = -sa, ca
     nx, ny = ca, sa
-    v0 = (px + 0.088 * tx, py + 0.088 * ty)
-    v1 = (px - 0.022 * tx + 0.068 * nx, py - 0.022 * ty + 0.068 * ny)
-    v2 = (px - 0.022 * tx - 0.068 * nx, py - 0.022 * ty - 0.068 * ny)
+    v0 = (px + 0.13 * tx, py + 0.13 * ty)
+    v1 = (px - 0.045 * tx + 0.10 * nx, py - 0.045 * ty + 0.10 * ny)
+    v2 = (px - 0.045 * tx - 0.10 * nx, py - 0.045 * ty - 0.10 * ny)
     return v0, v1, v2
 
 
@@ -90,11 +90,6 @@ def sd_cloud(x: float, y: float) -> float:
     left = math.hypot(x + 0.28, y + 0.035) - 0.265
     crown = math.hypot(x - 0.035, y + 0.10) - 0.35
     return min(base, left, crown)
-
-
-def sd_sparkle(x: float, y: float) -> float:
-    x, y = abs(x - 0.52), abs(y + 0.52)
-    return (math.sqrt(x) + math.sqrt(y)) ** 2 - 0.23
 
 
 def blend_over(
@@ -114,9 +109,9 @@ def render_icon(size: int) -> bytes:
     aa = 2.0 / size
     edge = 0.75 * aa
 
-    sync_cx, sync_cy = 0.0, 0.13
-    sync_r = 0.18
-    sync_w = 0.038
+    sync_cx, sync_cy = 0.0, 0.10
+    sync_r = 0.235
+    sync_w = 0.055
 
     a1_start, a1_end = math.radians(-155.0), math.radians(-28.0)
     a2_start, a2_end = math.radians(25.0), math.radians(152.0)
@@ -131,7 +126,7 @@ def render_icon(size: int) -> bytes:
         for px in range(size):
             x = ((px + 0.5) / size) * 2.0 - 1.0
 
-            # 1. Rounded square teal gradient background.
+            # 1. Rounded lime tile, matching the dashboard.
             d_bg = sd_rounded_box(x, y, 0.91, 0.91, 0.39)
             bg_alpha = 1.0 - smoothstep(-edge, edge, d_bg)
             if bg_alpha <= 0.0:
@@ -139,17 +134,17 @@ def render_icon(size: int) -> bytes:
                 continue
 
             g = clamp((x + y + 1.8) / 3.6, 0.0, 1.0)
-            r = 9.0 + (4.0 - 9.0) * g
-            gr = 203.0 + (101.0 - 203.0) * g
-            b = 207.0 + (138.0 - 207.0) * g
+            r = 229.0 + (184.0 - 229.0) * g
+            gr = 249.0 + (221.0 - 249.0) * g
+            b = 189.0 + (139.0 - 189.0) * g
 
             # Subtle top radial glow for depth.
             glow_d = math.hypot(x * 0.95, y + 0.55)
             glow = max(0.0, 1.0 - glow_d / 1.25)
             glow = glow * glow * 0.20
-            r = r + (175.0 - r) * glow
-            gr = gr + (192.0 - gr) * glow
-            b = b + (255.0 - b) * glow
+            r = r + (255.0 - r) * glow
+            gr = gr + (255.0 - gr) * glow
+            b = b + (235.0 - b) * glow
 
             # Crisp subtle inner rim highlight.
             rim = math.exp(-((d_bg + 0.022) / 0.024) ** 2) * 0.14
@@ -161,7 +156,7 @@ def render_icon(size: int) -> bytes:
             d_shadow = sd_cloud(x, y - 0.065)
             shadow_alpha = (1.0 - smoothstep(-0.02, 0.09, d_shadow)) * 0.22
             if shadow_alpha > 0.0:
-                r, gr, b, _ = blend_over(r, gr, b, 1.0, 8.0, 32.0, 96.0, shadow_alpha)
+                r, gr, b, _ = blend_over(r, gr, b, 1.0, 29.0, 74.0, 48.0, shadow_alpha)
 
             # 3. Crisp white cloud emblem.
             d_cloud = sd_cloud(x, y)
@@ -169,9 +164,9 @@ def render_icon(size: int) -> bytes:
             if cloud_alpha > 0.0:
                 # Very slight vertical sheen on the white cloud.
                 cy_t = clamp((y + 0.37) / 0.71, 0.0, 1.0)
-                cr = 253.0 - 39.0 * cy_t
-                cg = 255.0 - 18.0 * cy_t
-                cb = 255.0 - 6.0 * cy_t
+                cr = 242.0 - 58.0 * cy_t
+                cg = 250.0 - 30.0 * cy_t
+                cb = 255.0 - 4.0 * cy_t
                 r, gr, b, _ = blend_over(r, gr, b, 1.0, cr, cg, cb, cloud_alpha)
 
             # 4. Bidirectional circular sync emblem centered inside the cloud.
@@ -183,10 +178,7 @@ def render_icon(size: int) -> bytes:
             )
             sync_alpha = 1.0 - smoothstep(-edge, edge, d_sync)
             if sync_alpha > 0.0:
-                r, gr, b, _ = blend_over(r, gr, b, 1.0, 0.0, 129.0, 156.0, sync_alpha)
-
-            sparkle = 1.0 - smoothstep(-edge, edge, sd_sparkle(x, y))
-            r, gr, b, _ = blend_over(r, gr, b, 1.0, 240.0, 255.0, 255.0, sparkle)
+                r, gr, b, _ = blend_over(r, gr, b, 1.0, 33.0, 79.0, 130.0, sync_alpha)
 
             raw.extend((
                 int(clamp(round(r), 0, 255)),
