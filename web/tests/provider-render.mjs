@@ -40,6 +40,26 @@ await writeFile('picker.html',`<!doctype html><meta name="viewport" content="wid
   </script>`,{flag:"wx"});
 await server.listen();
 const browser=await chromium.launch();
+
+// Measure actual browser geometry, not CSS declarations. The line and every
+// stage marker must share one horizontal center even while progress is loaded.
+async function assertMilestoneAlignment(page, context) {
+  const steps=page.locator('.cs-task-steps:visible').first();
+  await steps.waitFor();
+  const geometry=await steps.evaluate(el=>Array.from(el.querySelectorAll('li'),(li,i)=>{
+    const mark=li.querySelector('.cs-task-step-mark').getBoundingClientRect();
+    const box=li.getBoundingClientRect();
+    const line=getComputedStyle(li,'::after');
+    return {marker:mark.top+mark.height/2,connector:i<2?
+      box.top+parseFloat(line.top)+parseFloat(line.height)/2:null};
+  }));
+  assert.equal(geometry.length,3);
+  const center=geometry[0].marker;
+  assert.ok(geometry.every(({marker,connector})=>Math.abs(marker-center)<=1 &&
+    (connector===null || (Number.isFinite(connector)&&Math.abs(connector-center)<=1))),
+    context+': '+JSON.stringify(geometry));
+  console.log('Milestone alignment verified', context, JSON.stringify(geometry));
+}
 try {
   for (const width of (process.env.VISUAL_WIDTHS ? process.env.VISUAL_WIDTHS.split(',').map(Number) : [390,960,1100,1280])) {
     const page=await browser.newPage({viewport:{width,height:width === 960 ? 560 : width === 1100 ? 596 : 844}});
@@ -68,6 +88,7 @@ try {
     assert.equal(await page.locator('.os-provider').count(), 1);
     await page.evaluate(()=>window.renderComparison());
     await page.getByText(/12 \/ 40 个文件/).waitFor();
+    await assertMilestoneAlignment(page, width+' comparison initial');
     await page.getByText('✓ 扫描完成', {exact:true}).waitFor();
     await page.locator('time[datetime="2026-12-19T08:31:00Z"]').waitFor();
     await page.getByText('扫描中', {exact:true}).waitFor();
@@ -77,6 +98,7 @@ try {
     checked = 13;
     await page.getByText(/13 \/ 40 个文件/).waitFor();
     await page.getByText('比对核验 · 32%', {exact:true}).waitFor();
+    await assertMilestoneAlignment(page, width+' comparison update');
     stalled = true;
     await page.getByText('扫描暂未推进', {exact:true}).waitFor();
     assert.equal(await page.getByText(/等待 115 接口响应/).count(), 0);
@@ -141,7 +163,7 @@ try {
     await page.route('**/api/v1/conflicts**', route => route.fulfill({json:{data:[]}}));
     await page.route('**/api/v1/system/settings', route=>route.fulfill({json:{data:{}}}));
     await page.route('**/api/v1/system/info', route=>route.fulfill({json:{data:{
-      version:'0.32.3-39',uptime_sec:60,os:'linux',arch:'amd64',go_version:'go',db:{file_size_bytes:1024,journal_mode:'wal'},fnos:{authorized_roots:['/vol']},
+      version:'0.32.3-40',uptime_sec:60,os:'linux',arch:'amd64',go_version:'go',db:{file_size_bytes:1024,journal_mode:'wal'},fnos:{authorized_roots:['/vol']},
     }}}));
     await page.goto('http://127.0.0.1:5176/');
     const dashboard = page.locator('.cs-daily');
@@ -201,7 +223,7 @@ try {
         await compactSidebar.getByRole('button',{name:'全局设置',exact:true}).click();
         const about=page.getByRole('tab',{name:/关于/});
         await about.click();
-        await page.getByText('v0.32.3-39',{exact:true}).waitFor();
+        await page.getByText('v0.32.3-40',{exact:true}).waitFor();
         await page.getByRole('button',{name:'版本与更新',exact:true}).waitFor();
         await page.waitForTimeout(350);
         await page.screenshot({path:'/tmp/115sync-about.jpg',quality:85});
@@ -259,12 +281,15 @@ try {
       await page.locator('.cs-task-board').first().waitFor();
       assert.ok(await rail.locator('button').evaluateAll(nodes=>nodes.every(n=>n.offsetHeight>=44)));
     }
+    await page.getByText('20 / 100 个文件', {exact:true}).waitFor();
+    await assertMilestoneAlignment(page, width+' running initial');
     await page.locator('.cs-task-board summary').first().click();
     assert.equal(await page.locator('.cs-task-board details[open]').count(),1);
     await page.locator('.cs-task-board summary').first().click();
     await page.emulateMedia({colorScheme:'dark', reducedMotion:'reduce'});
     await page.locator('html[data-theme="dark"]').waitFor();
     await page.locator('.cs-tabs-wrap > .semi-tabs > .semi-tabs-content').evaluate(el=>el.scrollTop=0);
+    await assertMilestoneAlignment(page, width+' running dark');
     await page.screenshot({path:'/tmp/115sync-tasks-dark-'+width+'.jpg',quality:85});
     await go(/计划/);
     await page.locator('.cs-grid-7x24').first().waitFor();
@@ -370,6 +395,14 @@ try {
     await dashboard.waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:'/tmp/provider-console-'+width+'.png',fullPage:true});
+    // Cold reopen the app while a task is still running; the websocket sends
+    // the persisted transfer snapshot again, as on a window reopen.
+    await page.reload();
+    await rail.waitFor();
+    if(await rail.locator('[aria-current=page]').innerText().then(t=>!/任务/.test(t))) await go(/任务/);
+    await page.getByText('20 / 100 个文件',{exact:true}).waitFor();
+    await assertMilestoneAlignment(page, width+' running after reload');
+    await page.screenshot({path:'/tmp/115sync-milestones-reopened-'+width+'.jpg',quality:90});
     assert.deepEqual(errors,[]);
     await page.close();
   }
