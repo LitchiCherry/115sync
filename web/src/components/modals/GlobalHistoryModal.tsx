@@ -926,7 +926,7 @@ export default function GlobalHistoryModal({
       onCancel={onCancel}
       bodyStyle={{ paddingTop: 4 }}
     >
-      <Tabs
+      <Tabs tabPaneMotion={false}
         type="line"
         activeKey={activeTab}
         onChange={(k) => setActiveTab(k as 'logs' | 'conflicts' | 'runs')}

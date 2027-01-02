@@ -735,7 +735,7 @@ export default function GlobalSettingsModal({
       {settingsLoading && !savedSettings ? (
         <FormSkeleton rows={3} />
       ) : (
-        <Tabs
+        <Tabs tabPaneMotion={false}
           type="line"
           activeKey={activeTab}
           onChange={(k) => setActiveTab(k as SettingsTabKey)}

@@ -203,6 +203,7 @@ try {
         await about.click();
         await page.getByText('v0.32.3-39',{exact:true}).waitFor();
         await page.getByRole('button',{name:'版本与更新',exact:true}).waitFor();
+        await page.waitForTimeout(350);
         await page.screenshot({path:'/tmp/115sync-about.jpg',quality:85});
         await page.getByRole('button',{name:'取消',exact:true}).filter({visible:true}).click();
         await about.waitFor({state:'hidden'});
@@ -224,7 +225,7 @@ try {
         await page.screenshot({path:'/tmp/115sync-tasks-'+width+'.jpg',quality:82});
         await page.getByRole('button', {name:'查看实时活动与传输状态'}).filter({visible:true}).click();
         await page.getByText('正在传输', {exact:true}).waitFor();
-        if(width===1100) await page.screenshot({path:'/tmp/115sync-activity-middle.jpg',quality:70});
+        if(width===1100) { await page.waitForTimeout(110); await page.screenshot({path:'/tmp/115sync-activity-middle.jpg',quality:80}); }
         assert.equal(await page.getByText('最近同步记录', {exact:true}).count(), 0);
         await page.waitForTimeout(420);
         await page.screenshot({path:'/tmp/115sync-activity-'+width+'.jpg',quality:78});
@@ -352,7 +353,14 @@ try {
     for(const [i,label] of [/任务/,/历史/,/计划/,/设置/,/计划/,/历史/,/任务/,/总览/].entries()){
       await go(label);
       await page.waitForFunction(count=>window.paneTransitions.length===count,i+1);
-      if(width===1100 && i===0) await page.screenshot({path:'/tmp/115sync-navigation-middle.jpg',quality:70});
+      if(width===1100 && i===0) {
+        await page.waitForTimeout(65);
+        await page.screenshot({path:'/tmp/115sync-navigation-middle.jpg',quality:80});
+        const opacity=await page.locator('.cs-tabs-wrap [role=tabpanel]:visible').evaluate(n=>{
+          let total=1; for(let current=n;current;current=current.parentElement) total*=Number(getComputedStyle(current).opacity); return total;
+        });
+        assert.ok(opacity>=.75, 'Navigation content must remain visible: '+opacity);
+      }
       const transition=await page.evaluate(()=>window.paneTransitions.at(-1));
       assert.deepEqual(transition,{from:'translateX(10px)',to:'none',duration:width<800?340:235});
     }

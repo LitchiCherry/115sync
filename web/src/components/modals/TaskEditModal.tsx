@@ -1724,7 +1724,7 @@ export default function TaskEditModal({
         bodyStyle={isEditing ? { paddingTop: 4 } : { padding: 0 }}
       >
         {isEditing ? (
-          <Tabs type="line" activeKey={activeTab} onChange={setActiveTab}>
+          <Tabs tabPaneMotion={false} type="line" activeKey={activeTab} onChange={setActiveTab}>
             {/* Tab 1: Folder & Selective Sync */}
             <TabPane tab="文件夹" itemKey="folder">
               <div className="cs-modal-tab-body">

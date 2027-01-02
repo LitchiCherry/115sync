@@ -34,7 +34,7 @@ export default function OperationsCenter({ remotes, tasks, onCancel, onOpen }: {
   const unread = recovered.filter((item) => !item.read_at);
   return (
     <SideSheet title="待处理中心" visible onCancel={onCancel} width={isMobile ? '100%' : 600}>
-      <Tabs activeKey={tab} onChange={setTab}>
+      <Tabs tabPaneMotion={false} activeKey={tab} onChange={setTab}>
         <TabPane itemKey="pending" tab="待处理">
           <Space vertical align="start" style={{ width: '100%' }}>
             <Space wrap>

@@ -208,7 +208,7 @@ export default function Pan115AuthFields({state, onChange, proxyUrl, isEdit = fa
           </Button>
         </div>
 
-        <Tabs
+        <Tabs tabPaneMotion={false}
           type="card"
           activeKey={state.p115Tab}
           onChange={(k) => onChange({ p115Tab: k as DriverAuthState['p115Tab'] })}

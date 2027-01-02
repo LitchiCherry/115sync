@@ -1439,7 +1439,7 @@ export default function App() {
                 </header>
               )}
               <div className="cs-tabs-wrap" ref={paneRef} data-page={activeTab}>
-                <Tabs
+                <Tabs tabPaneMotion={false}
                   type="line"
                   activeKey={activeTab}
                   onChange={(k) => handleSwitchTab(k as ConnectionTabKey)}
