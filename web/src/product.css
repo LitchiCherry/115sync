@@ -76,7 +76,7 @@ body :is(button,[tabindex],summary,a):focus-visible {outline:2px solid var(--key
 .cs-console-nav button[aria-current=page],.cs-dock button[aria-current=page] {
   background:transparent;color:var(--leaf);font-weight:700;
 }
-.cs-nav-pill {position:absolute;z-index:-1;background:var(--lime);border-radius:14px;pointer-events:none}
+.cs-nav-pill {transition:none!important;position:absolute;z-index:-1;background:var(--lime);border-radius:14px;pointer-events:none}
 .cs-console-nav small {background:var(--wash);color:var(--ink);min-width:22px;text-align:center}
 .cs-console-nav .cs-console-attention,.cs-dock small {color:var(--rust);background:var(--peach)}
 .cs-console .cs-sidebar-footer-v2 {margin:8px 12px;padding:12px 0;gap:4px}
@@ -319,7 +319,7 @@ body .cs-modal-footer .semi-button-primary {min-height:40px;padding-inline:22px}
   .cs-mobile-topbar-right {flex-wrap:wrap}
 }
 @media (prefers-reduced-motion:reduce) {
-  *,*::before,*::after {animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  *,*::before,*::after {animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
   .os-provider:hover,body :is(button,[role=button],summary):not(:disabled):active,.cs-jump:hover span {transform:none}
   .cs-task-scan-status .is-scanning {animation:none}
 }

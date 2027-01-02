@@ -23,11 +23,6 @@ jobs:
       - run: make web
       - name: Frontend regression tests
         run: npm test --prefix web
-      - name: Compile and test 115 directory scanning and mirror deletion protection
-        run: |
-          go test ./internal/store ./internal/api ./internal/provider/pan115 -run 'TestPan115|TestCookieTree|TestRecoverInterruptedRunsClearsDisabledDeleteGuard|TestPendingCenterImportantNotifications|TestTaskScanProgress' -count=1
-          go test ./internal/provider -run '^$'
-          go test ./internal/engine -run 'TestPan115|TestScanRemoteFullBFS|TestMirror|TestRemote.*Quarantines|TestLocalHashCheckpoint|TestDisableDeleteGuards|TestScanProgress' -count=1
       - name: Test console navigation, scan details and task progress in Chromium
         working-directory: web
         run: |
@@ -42,6 +37,11 @@ jobs:
           name: 115sync-runtime-screenshots
           path: /tmp/115sync-*.jpg
           if-no-files-found: error
+      - name: Compile and test 115 directory scanning and mirror deletion protection
+        run: |
+          go test ./internal/store ./internal/api ./internal/provider/pan115 -run 'TestPan115|TestCookieTree|TestRecoverInterruptedRunsClearsDisabledDeleteGuard|TestPendingCenterImportantNotifications|TestTaskScanProgress' -count=1
+          go test ./internal/provider -run '^$'
+          go test ./internal/engine -run 'TestPan115|TestScanRemoteFullBFS|TestMirror|TestRemote.*Quarantines|TestLocalHashCheckpoint|TestDisableDeleteGuards|TestScanProgress' -count=1
       - run: make build-linux-amd64 VERSION="$(cat VERSION)"
       - name: Package FPK
         run: |
