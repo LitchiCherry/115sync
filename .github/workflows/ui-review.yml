@@ -1,0 +1,60 @@
+name: 115sync visual review
+on:
+  push:
+    branches: [ui-review]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        viewport: [390, 960, 1100, 1280]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix web --no-audit --no-fund
+      - run: make web
+      - run: npm test --prefix web
+      - name: Render actual UI across themes and capture screenshots
+        working-directory: web
+        env:
+          VISUAL_WIDTHS: ${{ matrix.viewport }}
+        run: |
+          ./node_modules/.bin/playwright-core install chromium
+          node tests/provider-render.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review-${{ matrix.viewport }}
+          path: /tmp/115sync-*.jpg
+      # The reviewed pages contain only deterministic mock data. Encode them in
+      # the review log so a client without binary artifact network access can
+      # inspect the exact browser screenshots. No real credentials or NAS paths.
+      - name: Emit review frames
+        if: always()
+        env:
+          REVIEW_WIDTH: ${{ matrix.viewport }}
+        run: |
+          python3 - <<'PY'
+          import base64, glob, os
+          width = int(os.environ['REVIEW_WIDTH'])
+          if width == 1100:
+              frames = glob.glob('/tmp/115sync-*.jpg')
+          elif width == 390:
+              frames = glob.glob('/tmp/115sync-*.jpg')
+          else:
+              frames = glob.glob('/tmp/115sync-settings-light-*.jpg') + glob.glob('/tmp/115sync-settings-dark-*.jpg')
+          for name in sorted(frames):
+              data = base64.b64encode(open(name, 'rb').read()).decode()
+              print('FRAME_BEGIN ' + os.path.basename(name))
+              for i in range(0, len(data), 4096):
+                  print('FRAME_DATA ' + data[i:i+4096])
+              print('FRAME_END ' + os.path.basename(name))
+          PY

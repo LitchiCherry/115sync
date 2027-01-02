@@ -1,20 +1,22 @@
 /* Shared surfaces also cover Semi's portals outside the app shell. */
 :root, body {
-  --paper:#f8f9f5; --surface:#fff; --ink:#172b26; --quiet:#51635e;
-  --rule:#dfe6df; --wash:#eef2ed; --key:#146653; --on-key:#fff;
+  --paper:#f4f5f7; --surface:#fff; --ink:#172320; --quiet:#52616d;
+  --rule:#dfe4eb; --wash:#edf1f6; --key:#245b70; --on-key:#fff;
   --selection:#dfe9f3; --selection-ink:#254b70; --sand:#f1e6d7; --sand-ink:#694c34; --leaf:#215735; --sky:#dcecff; --blue:#214f82;
   --peach:#ffe3d3; --rust:#893e1b; --mint:#e6f5ea; --ice:#eaf3ff;
-  --lift:0 2px 3px #142c2410,0 10px 30px -17px #15392e33;
-  --float:0 5px 14px #192f2721,0 20px 60px -16px #142a2533;
+  --lift:0 2px 5px #1824380b,0 9px 22px #1824380d;
+  --hero-lift:0 2px 4px #18243810,0 12px 26px -6px #18243822;
+  --float:0 5px 14px #18243820,0 20px 44px -12px #18243833;
   --ease:cubic-bezier(.32,.72,0,1);
   --fn-font-base:14px; --fn-font-md:15px; --fn-radius-sm:10px; --fn-radius-md:14px;
 }
 html[data-theme=dark],body[theme-mode=dark] {
-  --paper:#101716; --surface:#1a2423; --ink:#f1f6f2; --quiet:#b3c6bf;
-  --rule:#35443f; --wash:#25332f; --key:#97bfb7; --on-key:#10291e;
+  --paper:#15181d; --surface:#20242b; --ink:#f0f3f8; --quiet:#c0cad5;
+  --rule:#3a424e; --wash:#2a3039; --key:#aac5df; --on-key:#142637;
   --selection:#30455a; --selection-ink:#deebf8; --sand:#45392f; --sand-ink:#eedac4; --leaf:#b1cdbc; --sky:#203c57; --blue:#c1dfff;
   --peach:#503127; --rust:#ffbf99; --mint:#243d32; --ice:#223549;
-  --lift:0 2px 3px #0002,0 14px 28px -16px #0007;
+  --lift:0 2px 5px #0002,0 9px 22px #0003;
+  --hero-lift:0 2px 4px #0003,0 12px 26px -6px #0005;
   --float:0 8px 44px #0007;
 }
 html body,html body[theme-mode=dark] {
@@ -23,10 +25,10 @@ html body,html body[theme-mode=dark] {
   --semi-color-text-0:var(--ink); --semi-color-text-1:var(--ink);
   --semi-color-text-2:var(--quiet); --semi-color-text-3:var(--quiet);
   --semi-color-border:var(--rule); --semi-color-primary:var(--key);
-  --semi-color-primary-hover:var(--leaf); --semi-color-primary-active:var(--key);
+  --semi-color-primary-hover:var(--blue); --semi-color-primary-active:var(--key);
   --semi-color-primary-light-default:var(--mint); --semi-color-primary-light-hover:var(--selection);
   --semi-color-primary-light-active:var(--selection);
-  --semi-color-success:var(--key); --semi-color-warning:var(--rust);
+  --semi-color-success:var(--leaf); --semi-color-warning:var(--rust);
   --semi-color-link:var(--key);
   color:var(--ink);
 }
@@ -52,7 +54,7 @@ body .semi-button, .cs-console .cs-main .semi-button:not(.semi-button-with-icon-
 body .semi-button.semi-button-primary.semi-button-solid,body .semi-switch-checked {
   background:var(--key);color:var(--on-key);
 }
-body .semi-button.semi-button-primary.semi-button-solid:hover {background:var(--leaf);color:var(--on-key)}
+body .semi-button.semi-button-primary.semi-button-solid:hover {background:var(--blue);color:var(--on-key)}
 body .semi-button.semi-button-disabled {opacity:.62}
 .cs-console-header .semi-button,.cs-sidebar-primary-actions .semi-button {min-height:36px;padding-inline:14px}
 .cs-console-heading .semi-button,.cs-console-header .semi-button-with-icon-only {min-width:36px;padding:0;border-radius:50%}
@@ -98,76 +100,76 @@ body :is(button,[tabindex],summary,a):focus-visible {outline:2px solid var(--key
 .cs-dock button .semi-icon {font-size:19px}
 .cs-dock small {position:absolute;top:0;right:4%;padding:1px 4px;font-size:11px;border-radius:20px}
 
-/* Transfer mix and task summary. */
-.cs-overview-focused {gap:20px}
-.cs-overview-summary {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px}
-.cs-daily,.cs-running {
-  position:relative;min-width:0;border-radius:26px;padding:clamp(18px,2vw,30px);
-  display:flex;flex-direction:column;gap:16px;box-shadow:var(--lift),inset 0 1px 1px #ffffff50;
-  font-variant-numeric:tabular-nums; container-type:inline-size;
+/* Overview: one focal result, two small supporting summaries. */
+.cs-overview-focused {display:grid;gap:14px}
+.cs-overview-summary {
+  display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);
+  grid-template-areas:"daily running" "daily latest";gap:12px;
 }
-.cs-daily {background:var(--sand);color:var(--sand-ink)}
-.cs-running {background:var(--sky);color:var(--blue)}
-.cs-overview-summary header {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;flex-wrap:wrap}
-.cs-overview-summary h2 {font-size:18px;font-weight:650;line-height:1.4;margin:0}
-.cs-units {display:flex;padding:3px;background:#162f2414;border-radius:30px}
-.cs-units button,.cs-jump {background:none;border:0;font:inherit;cursor:pointer;color:inherit;font-weight:600}
-.cs-units button {border-radius:24px;font-size:13px;padding:7px 14px;transition:background .18s,box-shadow .18s}
-.cs-units button[aria-pressed=true] {background:var(--surface);color:var(--ink);box-shadow:0 2px 5px #1026201c}
-.cs-storage-art {position:absolute;width:36%;max-height:68%;right:4%;top:52%;transform:translateY(-50%);filter:drop-shadow(0 9px 6px #28422d20);pointer-events:none}
-.cs-daily-value {display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;max-width:64%;overflow-wrap:anywhere}
-.cs-daily-value strong,.cs-task-ring strong {font-size:clamp(32px,11cqw,52px);line-height:1.1;letter-spacing:-.045em}
-.cs-daily-value strong {animation:cs-rise .24s var(--ease)}
-.cs-daily-value small,.cs-task-ring small {font-size:14px}
-.cs-flow-bar {width:59%;height:9px;background:#e57948;overflow:hidden;border-radius:10px}
-.cs-flow-bar[data-empty=true] {background:#66847136}
-.cs-flow-bar span {display:block;width:100%;height:100%;background:#23775b;transform-origin:left;transition:transform .38s var(--ease)}
-.cs-flow-key {display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;max-width:64%}
+.cs-daily,.cs-running,.cs-latest {
+  position:relative;min-width:0;border-radius:20px;padding:16px;
+  display:flex;flex-direction:column;gap:10px;box-shadow:var(--hero-lift),inset 0 1px 1px #ffffff50;
+  font-variant-numeric:tabular-nums;container-type:inline-size;
+}
+.cs-daily {grid-area:daily;background:var(--sand);color:var(--sand-ink)}
+.cs-running {grid-area:running;background:var(--sky);color:var(--blue)}
+.cs-latest {grid-area:latest;background:var(--surface);color:var(--ink);border:1px solid var(--rule);box-shadow:var(--lift)}
+.cs-overview-summary header {display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:28px;flex-wrap:wrap}
+.cs-overview-summary h2 {font-size:16px;font-weight:650;line-height:1.4;margin:0;color:inherit}
+.cs-storage-art {position:absolute;width:34%;max-height:64%;right:4%;top:54%;transform:translateY(-50%);filter:drop-shadow(0 9px 6px #28423320);pointer-events:none}
+.cs-daily-value {display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;max-width:66%;overflow-wrap:anywhere;margin-top:auto}
+.cs-daily-value strong,.cs-running-value strong {font-size:clamp(32px,9cqw,44px);line-height:1.05;letter-spacing:-.045em;font-weight:700}
+.cs-daily-value small {font-size:14px}
+.cs-flow-bar {width:62%;height:8px;background:#c9724a;overflow:hidden;border-radius:10px}
+.cs-flow-bar[data-empty=true] {background:#788a8d36}
+.cs-flow-bar span {display:block;width:100%;height:100%;background:#356d87;transform-origin:left;transition:transform .38s var(--ease)}
+.cs-flow-key {display:flex;flex-wrap:wrap;gap:5px 12px;font-size:13px;max-width:66%;margin-bottom:auto}
 .cs-flow-key span {overflow-wrap:anywhere}
-.cs-flow-key span::before {content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#23775b}
-.cs-flow-key span+span::before {background:#e57948}
-.cs-jump {align-self:flex-start;margin-top:auto;display:flex;align-items:center;gap:10px;padding:6px 12px 6px 16px;border-radius:30px;background:var(--surface);color:var(--ink);min-height:38px;font-size:14px;box-shadow:0 2px 6px #18292212}
-.cs-jump span {font-size:18px;transition:transform .24s var(--ease)}
-.cs-jump:hover span {transform:translate(2px,-2px)}
-.cs-run-stats {display:flex;flex:1;align-items:center;gap:7%;flex-wrap:wrap;row-gap:10px}
-.cs-task-ring {width:42%;min-width:90px;max-width:150px;aspect-ratio:1;display:flex;position:relative;align-items:center;justify-content:center;flex-direction:column;gap:4px}
-.cs-task-ring svg {position:absolute;inset:0;transform:rotate(-90deg);stroke:currentColor;stroke-width:8;fill:none;width:100%}
-.cs-task-ring circle:first-child {opacity:.14}
-.cs-task-ring circle:last-child {transition:stroke-dasharray .45s var(--ease)}
-.cs-task-ring small {font-size:12px}
-.cs-run-stats dl {margin:0;flex:1;min-width:100px}
-.cs-run-stats dl div {display:flex;align-items:center;justify-content:space-between;gap:6px;padding-block:8px;font-size:13px}
-.cs-run-stats dl div+div {border-top:1px solid #647b982e}
-.cs-run-stats dd {font-size:21px;font-weight:650;margin:0}
-.cs-overview-issue {padding-block:6px}
+.cs-flow-key span::before {content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#356d87}
+.cs-flow-key span+span::before {background:#c9724a}
+.cs-running-value {display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}
+.cs-running-value strong {font-size:34px}
+.cs-running-value span,.cs-running-meta {font-size:13px}
+.cs-running-meta {display:flex;align-items:center;justify-content:space-between}
+.cs-overview-task-bar {height:5px;border-radius:9px;background:#718baa38;overflow:hidden}
+.cs-overview-task-bar span {display:block;height:100%;background:currentColor;transform-origin:left;transition:transform .38s var(--ease)}
+.cs-latest strong {font-size:17px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cs-overview-link {display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:0;background:color-mix(in srgb,var(--surface) 72%,transparent);color:inherit;font-size:18px;cursor:pointer}
+.cs-overview-issue {padding-block:8px}
 .cs-overview-issue > div {min-width:0;overflow-wrap:anywhere}
 .cs-overview-issue button {flex-shrink:0}
-.cs-console .cs-main .cs-issues.has-issues {background:var(--peach);border-color:transparent}
-.cs-issues.has-issues .semi-card-header {border-color:#a6745729}
+.cs-issue-heading {display:flex;align-items:center;gap:8px}
+.cs-issue-heading > span:not(.cs-issue-label) {display:inline-flex;align-items:center;justify-content:center;min-width:23px;padding:2px 6px;border-radius:8px;background:var(--peach);color:var(--rust);font-size:12px}
+.cs-console .cs-main .cs-issues.has-issues {border-color:var(--peach)}
+.cs-issues.has-issues .semi-card-header {border-color:var(--rule)}
 .cs-issues.has-issues .semi-card-body {padding-block:10px}
 .cs-issues:not(.has-issues) {display:flex;align-items:center;flex-wrap:wrap}
 .cs-issues:not(.has-issues) .semi-card-header {border:none}
-@container (max-width: 310px) {
-  .cs-storage-art {width:30%;right:4%;top:54%}
+@container (max-width: 300px) {
+  .cs-storage-art {width:29%;right:3%}
   .cs-flow-key {flex-direction:column;max-width:70%}
-  .cs-task-ring strong {font-size:28px}
 }
-@container (max-width: 225px) {
+@container (max-width: 220px) {
   .cs-storage-art {display:none}
   .cs-daily-value,.cs-flow-key,.cs-flow-bar {width:100%;max-width:100%}
 }
+.cs-glide-segment {position:relative;isolation:isolate;display:inline-flex;align-items:stretch;gap:2px;padding:3px;background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:999px;max-width:100%}
+.cs-glide-segment button {border:0;background:transparent;color:inherit;min-height:30px;padding:5px 12px;font:inherit;font-size:13px;white-space:nowrap;font-weight:600;border-radius:999px;cursor:pointer}
+.cs-glide-segment button[aria-pressed=true] {color:var(--ink)}
+.cs-glide-marker {position:absolute;z-index:-1;transform-origin:0 0;border-radius:999px;background:var(--surface);box-shadow:0 2px 5px #1824381c;pointer-events:none}
+.cs-nav-pill {transform-origin:0 0;box-shadow:inset 0 1px 1px #ffffff60,0 2px 7px #1824380d}
 
 /* One sortable task surface for all viewports. */
 .cs-console .cs-main .cs-task-deck.semi-card {background:none;box-shadow:none;border:none;border-radius:0;overflow:visible}
 .cs-task-deck > .semi-card-header {border:0;padding-inline:0!important}
-.cs-task-deck .semi-list-items {display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.cs-task-deck .semi-list-items {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .cs-task-deck .cs-mobile-card-item.semi-list-item {
   background:var(--surface);border:1px solid var(--rule);border-radius:22px;
-  padding:18px 20px!important;box-shadow:var(--lift);container-type:inline-size;
+  padding:14px 16px!important;box-shadow:var(--lift);container-type:inline-size;
 }
 .cs-task-deck .cs-mobile-card-item-selected.semi-list-item {border-color:color-mix(in srgb,var(--key) 42%,var(--rule))}
 .cs-task-deck :is(.semi-list-item-body,.semi-list-item-body-main) {width:100%;min-width:0}
-.cs-task-board {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px 12px}
+.cs-task-board {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 12px}
 .cs-task-board > * {min-width:0;grid-column:1/-1}
 .cs-task-route {grid-column:1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .cs-task-route > span:last-child {align-items:center}
@@ -183,7 +185,7 @@ body :is(button,[tabindex],summary,a):focus-visible {outline:2px solid var(--key
 .cs-task-meta summary {text-align:right;cursor:pointer;font-weight:600;color:var(--key)}
 .cs-task-meta details[open] div {margin-top:5px}
 .cs-task-detail {display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
-.cs-task-milestones {gap:12px}
+.cs-task-milestones {gap:8px}
 .cs-task-steps {padding-top:4px}
 .cs-task-steps li {font-size:13px;gap:6px;align-content:stretch;grid-template-rows:minmax(1.5em,auto) 24px auto}
 .cs-task-steps li:not(:last-child)::after {top:calc(1.5em + 18px);height:2px}
@@ -193,7 +195,7 @@ body :is(button,[tabindex],summary,a):focus-visible {outline:2px solid var(--key
 .cs-phase-track {height:5px;background:var(--wash);border-radius:9px;overflow:hidden}
 .cs-phase-track span {display:block;height:100%;transform-origin:left;transition:transform .38s var(--ease);background:var(--key)}
 .cs-task-scan-sides {gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.cs-task-scan-side {padding:14px 16px;border:0;border-radius:16px;gap:8px;background:var(--mint);color:var(--leaf)}
+.cs-task-scan-side {padding:10px 12px;border:0;border-radius:16px;gap:8px;background:var(--mint);color:var(--leaf)}
 .cs-task-scan-side[data-storage=cloud] {background:var(--ice);color:var(--blue)}
 .cs-scan-label,.cs-task-scan-status {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cs-scan-label .semi-typography {color:inherit;font-size:14px}
@@ -297,18 +299,21 @@ body .cs-modal-footer .semi-button-primary {min-height:40px;padding-inline:22px}
   .cs-console .cs-settings-grid {grid-template-columns:minmax(0,1fr)}
   .cs-console .cs-console-header {padding:12px 14px 4px}
   .cs-console .cs-tabs-wrap > .semi-tabs > .semi-tabs-content {padding:14px 16px 20px;scrollbar-gutter:auto}
-  .cs-overview-summary {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 }
 @media (max-width:690px) {
-  .cs-overview-summary {grid-template-columns:minmax(0,1fr)}
+  .cs-overview-summary {grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"daily daily" "running latest"}
 }
 @media (max-width:799px) {
   .cs-console .cs-main {background:var(--paper)}
   .cs-console .cs-mobile-header {border:0;padding-inline:14px}
   .cs-console .cs-task-deck .cs-mobile-card-item.semi-list-item {padding:14px!important}
   .cs-overview-focused {gap:14px}
-  .cs-daily,.cs-running {border-radius:22px;padding:18px;gap:12px}
-  .cs-jump,.cs-units button,.semi-dropdown-item,body .semi-button:not(.semi-button-size-large) {min-height:44px}
+  .cs-daily,.cs-running,.cs-latest {border-radius:20px;padding:16px;gap:10px}
+  .cs-daily {min-height:192px}
+  .cs-latest strong {font-size:15px}
+  .cs-running-value strong {font-size:30px}
+  .cs-overview-link,.cs-glide-segment button {min-height:44px;min-width:44px}
+  .semi-dropdown-item,body .semi-button:not(.semi-button-size-large) {min-height:44px}
   body .semi-button-with-icon-only,.cs-task-route > span:last-child {min-width:44px;min-height:44px}
   .cs-task-route > span:last-child {justify-content:center}
   .cs-console .cs-grid-7x24,.semi-sidesheet .cs-grid-7x24 {grid-template-columns:52px repeat(24,44px);min-width:max-content}
@@ -365,21 +370,14 @@ body .cs-modal-footer .semi-button-primary {min-height:40px;padding-inline:22px}
   .cs-console .cs-console-header {min-height:54px;padding:9px 18px 5px}
   .cs-console .cs-tabs-wrap > .semi-tabs > .semi-tabs-content {padding:12px 18px 18px}
   .cs-overview-focused {gap:12px}
-  .cs-overview-summary {grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:stretch}
-  .cs-daily,.cs-running {padding:16px;gap:10px;border-radius:20px}
+  .cs-overview-summary {grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px;align-items:stretch}
+  .cs-daily,.cs-running,.cs-latest {padding:14px 16px;gap:9px;border-radius:18px}
   .cs-overview-summary header {min-height:30px;gap:6px}
   .cs-overview-summary h2 {font-size:16px}
-  .cs-units button {padding:5px 10px}
-  .cs-storage-art {width:29%;right:3%;top:57%;max-height:56%}
-  .cs-daily-value strong,.cs-task-ring strong {font-size:clamp(28px,8cqw,42px)}
+  .cs-storage-art {width:34%;right:3%;top:57%;max-height:65%}
+  .cs-daily-value strong {font-size:clamp(32px,8cqw,42px)}
   .cs-flow-bar {height:7px}
   .cs-flow-key {gap:4px 10px;font-size:12px}
-  .cs-jump {min-height:30px;padding:3px 10px 3px 12px;font-size:13px}
-  .cs-task-ring {width:38%;min-width:76px;max-width:112px}
-  .cs-run-stats {gap:12px}
-  .cs-run-stats dl {min-width:104px}
-  .cs-run-stats dl div {padding-block:5px;font-size:12px}
-  .cs-run-stats dd {font-size:18px}
   .cs-console .cs-main .cs-issues .semi-card-header {padding:10px 14px}
   .cs-console .cs-main .cs-issues .semi-card-body {padding:10px 14px}
   .cs-overview-issue p {margin-block:3px 0}
@@ -414,4 +412,37 @@ body .cs-modal-footer .semi-button-primary {min-height:40px;padding-inline:22px}
   .cs-settings-qps {grid-column:auto}
   .cs-settings-network-fields .cs-field-label {min-height:2.8em;align-items:end}
   .cs-connection-settings .cs-settings-actions .semi-button {min-height:30px}
+}
+
+.cs-console .cs-sidebar {background:var(--paper)}
+.cs-console .cs-sidebar-top-actions,.cs-console .cs-sidebar-footer-v2,.cs-console .cs-sidebar-footer-util {background:transparent}
+.cs-console .cs-conn-item-active.semi-list-item {border:1px solid var(--rule);box-shadow:var(--lift);background:var(--surface)}
+.cs-console .cs-sidebar .cs-conn-item-active .semi-typography {color:var(--ink)}
+.cs-console .cs-console-header {border-bottom:1px solid var(--rule)}
+.cs-console .cs-history-view.semi-card {overflow:hidden}
+.cs-history-filter-bar {background:var(--surface);border-bottom:1px solid var(--rule)}
+.cs-history-results {animation:cs-subpane .23s var(--ease)}
+@keyframes cs-subpane {from {opacity:.5;transform:translateX(8px)}}
+.cs-task-meta details[open] > div {animation:cs-rise .18s var(--ease)}
+.cs-console .cs-grid-shell {background:var(--surface);border:1px solid var(--rule)}
+.cs-week-summary {box-shadow:inset 0 1px 1px #ffffff40}
+body .semi-input-wrapper,body .semi-input-number,body .semi-select {box-shadow:inset 0 1px 2px #18243808}
+body .cs-popover-body {background:var(--surface)}
+body .semi-popover-wrapper {overflow:visible}
+@media (min-width:800px) {
+  .cs-console .cs-sidebar {border-right-color:var(--rule)}
+  .cs-console .cs-sidebar-list {padding-inline:12px}
+  .cs-console .cs-settings-grid > .semi-card {box-shadow:var(--lift)}
+}
+@media (max-width:799px) {
+  .cs-glide-segment {padding:3px}
+  .cs-glide-segment button {padding-inline:10px}
+  .cs-dock {position:relative;z-index:5}
+  .cs-console .cs-tabs-wrap > .semi-tabs > .semi-tabs-content {padding:14px 16px 24px}
+  .cs-overview-summary {gap:12px}
+  .cs-latest {min-width:0}
+  .cs-overview-summary header h2 {font-size:15px}
+}
+@media (max-width:360px) {
+  .cs-overview-summary {grid-template-columns:1fr;grid-template-areas:"daily" "running" "latest"}
 }

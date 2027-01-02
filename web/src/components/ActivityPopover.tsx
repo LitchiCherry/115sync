@@ -43,6 +43,7 @@ export default function ActivityPopover({
   const [open, setOpen] = useState(false);
 
   const anchor = useRef<HTMLSpanElement>(null);
+  const restoreTrigger = () => requestAnimationFrame(() => anchor.current?.closest('button')?.focus({ preventScroll: true }));
   useEffect(() => {
     if (!open || isMobile) return;
     const escape = (event: KeyboardEvent) => {
@@ -234,7 +235,7 @@ export default function ActivityPopover({
         <SideSheet
           placement="bottom"
           visible={open}
-          onCancel={() => setOpen(false)}
+          onCancel={() => { setOpen(false); restoreTrigger(); }}
           height="min(80dvh, 620px)"
           title="实时活动与传输状态"
           className="cs-mobile-sheet"

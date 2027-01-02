@@ -1,3 +1,4 @@
+import GlideSegment from '../GlideSegment';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,8 +10,6 @@ import {
   List,
   Modal,
   Popover,
-  Radio,
-  RadioGroup,
   Select,
   Space,
   Spin,
@@ -894,16 +893,12 @@ export default function ConnectionHistoryTab({
 
   const cardHeader = (
     <div className="cs-history-card-header">
-      <RadioGroup
-        type="button"
-        buttonSize="small"
-        value={subView}
-        onChange={(e) => setSubView(e.target.value as HistorySubView)}
-      >
-        <Radio value="logs">{isCompact ? '历史' : '文件历史'}</Radio>
-        <Radio value="conflicts">{isCompact ? '冲突' : '同步冲突'}</Radio>
-        <Radio value="runs">{isCompact ? '批次' : '执行批次'}</Radio>
-      </RadioGroup>
+      <GlideSegment value={subView} onChange={setSubView} label="历史类型" mobile={isMobile}
+        options={[
+          { value:'logs', label:isCompact ? '历史' : '文件历史' },
+          { value:'conflicts', label:isCompact ? '冲突' : '同步冲突' },
+          { value:'runs', label:isCompact ? '批次' : '执行批次' },
+        ]} />
 
       {headerActions}
     </div>

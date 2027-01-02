@@ -33,12 +33,15 @@ await writeFile('picker.html',`<!doctype html><meta name="viewport" content="wid
         onOpenReauth:noop,onSwitchTab:noop,onOpenPending:noop,
       })));
     };
+    window.renderEmptyOverview=()=>root.render(React.createElement(QueryClientProvider,{client},React.createElement(Overview,{
+      remote:{id:'115',name:'115 网盘',status:'ready'},tasks:[],stats:null,pendingLoading:false,onOpenReauth:()=>{},onSwitchTab:()=>{},onOpenPending:()=>{},
+    })));
     draw(null)
   </script>`,{flag:"wx"});
 await server.listen();
 const browser=await chromium.launch();
 try {
-  for (const width of [390,960,1100,1280]) {
+  for (const width of (process.env.VISUAL_WIDTHS ? process.env.VISUAL_WIDTHS.split(',').map(Number) : [390,960,1100,1280])) {
     const page=await browser.newPage({viewport:{width,height:width === 960 ? 560 : width === 1100 ? 596 : 844}});
     const errors=[];
     page.on('pageerror', error=>errors.push(error.message));
@@ -92,6 +95,10 @@ try {
     assert.equal(await page.getByText('同步任务队列', {exact:true}).count(), 0);
     assert.equal(await page.getByText(/13 \/ 40 个文件/).count(), 0);
     await page.screenshot({path:'/tmp/provider-overview-'+width+'.png',fullPage:true});
+    await page.evaluate(()=>window.renderEmptyOverview());
+    await page.getByText('当前没有需要处理的事项',{exact:true}).waitFor();
+    if(width===1100) await page.screenshot({path:'/tmp/115sync-overview-empty.jpg',quality:80});
+    assert.equal(await page.locator('.cs-overview-task-bar').count(),0);
     await page.route('**/api/v1/remotes', route => route.fulfill({json:{data:[
       {id:'115',name:'测试 115 网盘',driver:'pan115',status:'ready',config:{},last_error:'',proxy_url:'direct',polling_interval_sec:86400,rate_limit_qps:1.5},
     ]}}));
@@ -102,10 +109,10 @@ try {
       {id:'example',kind:'conflicts',remote_id:'115',title:'有 2 个文件冲突待处理',message:'照片归档中存在两端均已修改的文件。'},
     ]}}}));
     await page.route('**/api/v1/tasks', route => route.fulfill({json:{data:[
-      {id:'batch',remote_id:'115',local_path:'/vol/demo',remote_path:'/NAS/demo',status:'running',
+      {id:'batch',remote_id:'115',local_path:'/vol00/影视仓库/归档/非常长的中文目录名称测试',remote_path:'/NAS 备份/FNOS/影视仓库/归档',status:'running',
         mode:'bidirectional',enabled:true,last_error:'',ignore_rules:[]},
       {id:'idle',remote_id:'115',local_path:'/vol/complete',remote_path:'/NAS/complete',status:'idle',
-        mode:'mirror_upload',enabled:true,last_error:'',ignore_rules:[],last_scan:{
+        mode:'mirror_upload',enabled:true,last_error:'',ignore_rules:[],last_sync_at:1797667200,last_scan:{
           started_at:'2026-12-19T08:30:00Z',
           local:{dirs:3,files:20,done:true,finished_at:'2026-12-19T08:31:00Z'},
           remote:{dirs:2,files:18,done:true,finished_at:'2026-12-19T08:32:00Z'},
@@ -120,11 +127,15 @@ try {
         {task_id:'batch',direction:'download',files_done:8,files_total:40,bytes_done:800,bytes_total:4000},
       ],
     }})));
-    await page.route('**/api/v1/logs/search**', route => route.fulfill({json:{data:{items:[],total:0,has_more:false}}}));
+    await page.route('**/api/v1/logs/search**', route => route.fulfill({json:{data:{items:[
+      {id:1,task_id:'batch',action_type:'upload',rel_path:'影视仓库/归档/非常长的中文文件名称测试/样片.mp4',bytes:2097152,duration_ms:832,status:'ok',error_msg:'',created_at:1797667200},
+      {id:2,task_id:'idle',action_type:'download',rel_path:'照片/家庭相册/IMG_1201.jpg',bytes:426524,duration_ms:246,status:'ok',error_msg:'',created_at:1797667100},
+      {id:3,task_id:'batch',action_type:'upload',rel_path:'文档/备份.zip',bytes:8192,duration_ms:1000,status:'failed',error_msg:'云端请求超时',created_at:1797667000},
+    ],total:3,has_more:false,next_before_id:0}}}));
     await page.route('**/api/v1/conflicts**', route => route.fulfill({json:{data:[]}}));
     await page.route('**/api/v1/system/settings', route=>route.fulfill({json:{data:{}}}));
     await page.route('**/api/v1/system/info', route=>route.fulfill({json:{data:{
-      version:'0.32.3-38',uptime_sec:60,os:'linux',arch:'amd64',go_version:'go',db:{file_size_bytes:1024,journal_mode:'wal'},fnos:{authorized_roots:['/vol']},
+      version:'0.32.3-39',uptime_sec:60,os:'linux',arch:'amd64',go_version:'go',db:{file_size_bytes:1024,journal_mode:'wal'},fnos:{authorized_roots:['/vol']},
     }}}));
     await page.goto('http://127.0.0.1:5176/');
     const dashboard = page.locator('.cs-daily');
@@ -174,7 +185,8 @@ try {
       }
       const cards=await page.locator('.cs-overview-summary > section').evaluateAll(nodes=>nodes.map(n=>({top:n.getBoundingClientRect().top,bottom:n.getBoundingClientRect().bottom,left:n.getBoundingClientRect().left,right:n.getBoundingClientRect().right})));
       assert.ok(Math.abs(cards[0].top-cards[1].top)<=2,JSON.stringify(cards));
-      assert.ok(cards[0].right<=cards[1].left && cards.every(r=>r.bottom<=page.viewportSize().height));
+      assert.equal(cards.length,3);
+      assert.ok(cards[0].right<=cards[1].left && cards[0].right<=cards[2].left && cards[1].bottom<=cards[2].top && cards.every(r=>r.bottom<=page.viewportSize().height),JSON.stringify(cards));
       await page.getByText('有 2 个文件冲突待处理',{exact:true}).waitFor();
       const pendingBounds=await page.locator('.cs-issues').boundingBox();
       assert.ok(pendingBounds.y+pendingBounds.height<=page.viewportSize().height,JSON.stringify(pendingBounds));
@@ -183,7 +195,7 @@ try {
         await compactSidebar.getByRole('button',{name:'全局设置',exact:true}).click();
         const about=page.getByRole('tab',{name:/关于/});
         await about.click();
-        await page.getByText('v0.32.3-38',{exact:true}).waitFor();
+        await page.getByText('v0.32.3-39',{exact:true}).waitFor();
         await page.getByRole('button',{name:'版本与更新',exact:true}).waitFor();
         await page.screenshot({path:'/tmp/115sync-about.jpg',quality:85});
         await page.getByRole('button',{name:'取消',exact:true}).filter({visible:true}).click();
@@ -201,16 +213,18 @@ try {
       await page.locator('time[datetime="2026-12-19T08:32:00Z"]').waitFor();
       assert.equal(await page.getByRole('button', {name:'新建任务',exact:true}).count(), 1);
       assert.equal(await nav.getByRole('button', {name:/任务列表/}).getAttribute('aria-current'), 'page');
-      if (width === 1280) {
+      if (width === 1100 || width === 1280) {
         await page.waitForTimeout(350);
-        await page.screenshot({path:'/tmp/115sync-tasks.jpg',quality:78});
+        await page.screenshot({path:'/tmp/115sync-tasks-'+width+'.jpg',quality:82});
         await page.getByRole('button', {name:'查看实时活动与传输状态'}).filter({visible:true}).click();
         await page.getByText('正在传输', {exact:true}).waitFor();
+        if(width===1100) await page.screenshot({path:'/tmp/115sync-activity-middle.jpg',quality:70});
         assert.equal(await page.getByText('最近同步记录', {exact:true}).count(), 0);
         await page.waitForTimeout(420);
-        await page.screenshot({path:'/tmp/115sync-activity.jpg',quality:78});
+        await page.screenshot({path:'/tmp/115sync-activity-'+width+'.jpg',quality:78});
         await page.keyboard.press('Escape');
         await page.getByText('正在传输',{exact:true}).waitFor({state:'hidden'});
+        assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'查看实时活动与传输状态');
       }
       const sidebar = page.locator('.cs-sidebar');
       assert.deepEqual(await sidebar.locator('.cs-sidebar-list, .cs-sidebar-top-actions, .cs-console-nav, .cs-sidebar-footer').evaluateAll(
@@ -228,6 +242,7 @@ try {
       }
     } else {
       await page.locator('.cs-mobile-header').waitFor();
+      await page.screenshot({path:'/tmp/115sync-mobile-overview.jpg',quality:82});
       assert.equal(await page.getByRole('navigation', {name:'连接导航'}).count(), 0);
     }
     const rail = page.locator(width < 800 ? '.cs-dock' : '.cs-console-nav');
@@ -247,6 +262,13 @@ try {
     await page.locator('.cs-grid-7x24').first().waitFor();
     assert.equal(await page.locator('.cs-grid-cell').count(),168);
     await page.screenshot({path:'/tmp/115sync-schedule-'+width+'.jpg',quality:85});
+    if(width===1100){
+      await page.emulateMedia({colorScheme:'light'});
+      await page.locator('html[data-theme="light"]').waitFor();
+      await page.screenshot({path:'/tmp/115sync-schedule-light-1100.jpg',quality:82});
+      await page.emulateMedia({colorScheme:'dark'});
+      await page.locator('html[data-theme="dark"]').waitFor();
+    }
     await go(/设置/);
     await page.locator('.cs-settings-actions').waitFor();
     if (width >= 800) {
@@ -294,10 +316,17 @@ try {
     await page.screenshot({path:'/tmp/115sync-settings-'+width+'.jpg',quality:85});
     await go(/历史/);
     await page.locator('.cs-history-view').waitFor();
+    await page.getByText('文档/备份.zip',{exact:true}).first().waitFor();
+    const historySegment=page.getByRole('group',{name:'历史类型'});
+    await historySegment.getByRole('button',{name:/冲突/}).click();
+    assert.equal(await historySegment.getByRole('button',{name:/冲突/}).getAttribute('aria-pressed'),'true');
+    await historySegment.getByRole('button',{name:/历史/}).click();
+    await page.getByText('文档/备份.zip',{exact:true}).first().waitFor();
     await page.screenshot({path:'/tmp/115sync-history-'+width+'.jpg',quality:85});
     await go(/总览/);
     await dashboard.waitFor();
     await assertDailyPalette('dark');
+    if(width===1100 || width===390) await page.screenshot({path:'/tmp/115sync-overview-dark-'+width+'.jpg',quality:82});
     assert.equal(await rail.locator('.cs-nav-pill').evaluate(n=>n.getAnimations().length),0);
     assert.equal(await page.locator('.cs-tabs-wrap > .semi-tabs > .semi-tabs-content').evaluate(n=>n.getAnimations().length),0);
     await page.emulateMedia({colorScheme:'light', reducedMotion:'no-preference'});
@@ -316,8 +345,9 @@ try {
     for(const [i,label] of [/任务/,/历史/,/计划/,/设置/,/计划/,/历史/,/任务/,/总览/].entries()){
       await go(label);
       await page.waitForFunction(count=>window.paneTransitions.length===count,i+1);
+      if(width===1100 && i===0) await page.screenshot({path:'/tmp/115sync-navigation-middle.jpg',quality:70});
       const transition=await page.evaluate(()=>window.paneTransitions.at(-1));
-      assert.deepEqual(transition,{from:'translateX(14px)',to:'none',duration:width<800?340:235});
+      assert.deepEqual(transition,{from:'translateX(10px)',to:'none',duration:width<800?340:235});
     }
     await rail.locator('button').evaluateAll(nodes=>{nodes[1].click();nodes[3].click();nodes[0].click()});
     await page.waitForTimeout(450);
