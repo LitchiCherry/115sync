@@ -449,3 +449,12 @@ body .semi-popover-wrapper {overflow:visible}
 
 /* Keep the sidebar as a single continuous surface, including in dark mode. */
 html body .cs-console .cs-sidebar .cs-sidebar-top-actions,html body .cs-console .cs-sidebar .cs-sidebar-footer.cs-sidebar-footer-v2 {background:var(--paper)}
+
+/* Keep the compact connection form within the 960 × 560 client, including custom proxy. */
+@media(min-width:800px) and (max-height:620px) {
+  .cs-console .cs-tabs-wrap > .semi-tabs > .semi-tabs-content {padding-bottom:8px}
+  .cs-connection-settings .cs-settings-grid {gap:8px}
+  .cs-connection-settings .cs-settings-network-fields .cs-field-label {min-height:2.4em}
+}
+.cs-console .cs-sidebar-top-actions {background-color:var(--paper)!important}
+.cs-console .cs-tabs-wrap > .semi-tabs > .semi-tabs-content {background:var(--paper)}

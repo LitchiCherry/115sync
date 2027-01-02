@@ -118,6 +118,12 @@ try {
           remote:{dirs:2,files:18,done:true,finished_at:'2026-12-19T08:32:00Z'},
         }},
     ]}}));
+    await page.route('**/api/v1/transfers/active', route => route.fulfill({json:{data:{
+      scan_progress:{batch:{started_at:'2026-12-20T08:30:00Z',
+        local:{dirs:531,files:6891,done:true,finished_at:'2026-12-20T08:31:00Z'},
+        remote:{dirs:532,files:6892,done:true,finished_at:'2026-12-20T08:32:00Z'},
+      }},
+    }}}));
     await page.routeWebSocket('**/api/v1/ws', socket => socket.send(JSON.stringify({
       type:'transfer.snapshot', payload:{
       upload_bps:0,download_bps:0,
@@ -257,6 +263,7 @@ try {
     await page.locator('.cs-task-board summary').first().click();
     await page.emulateMedia({colorScheme:'dark', reducedMotion:'reduce'});
     await page.locator('html[data-theme="dark"]').waitFor();
+    await page.locator('.cs-tabs-wrap > .semi-tabs > .semi-tabs-content').evaluate(el=>el.scrollTop=0);
     await page.screenshot({path:'/tmp/115sync-tasks-dark-'+width+'.jpg',quality:85});
     await go(/计划/);
     await page.locator('.cs-grid-7x24').first().waitFor();
